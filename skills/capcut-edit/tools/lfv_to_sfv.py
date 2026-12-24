@@ -65,7 +65,8 @@ for a_s, b_s in J['pieces']:
         s2['source_timerange'] = {'start': vs['source_timerange']['start'] + int((a - a0) * sp), 'duration': int((b - a) * sp)}
         s2['target_timerange'] = {'start': T0, 'duration': b - a}; T0 += b - a
         ntr['segments'].append(s2)
-X['tracks'].append(ntr); X['duration'] = t
+if ntr: X["tracks"].append(ntr)   # no pieces = clips-only draft (VO recorded later)
+X["duration"] = t
 assert refs_ok(X)
 tot = sum(J['durs'])
 print(f'{DST}: {len(segs)} clips, VO {T0 / S:.1f}s, durs sum {tot:.1f}s' + ('' if abs(tot - T0 / S) < 0.4 else '  ← adjust durs to match the VO'))

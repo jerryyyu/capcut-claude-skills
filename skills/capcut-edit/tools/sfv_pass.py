@@ -5,7 +5,8 @@ usage: sfv_pass.py jobs.json [--apply]
 jobs.json = [{"draft": "1102 (5)", "title": "Huong\\nXuan", "above": "Vietnamese",
               "under": "Jackson Heights NYC", "labels": [[4, "iced coffee"], [8, "spring rolls"]],
               "stars": 2}]          # labels = [clip index, text]; stars null/0 = no rating
-Optional per job: "tsize" (override 35/45), "clip": seconds (default 1.5), "durs": per-clip seconds (overrides clip).
+Optional per job: "tsize" (override 35/45), "clip": seconds (default 1.5), "durs": per-clip seconds (overrides clip),
+"keep": true = leave clip cuts exactly as they are (only mute, grade and add text).
 Labels start at the dish's FIRST appearance and run until the next label (or the rating)."""
 import sys, os, json, copy
 sys.path.insert(0, os.path.dirname(__file__))
@@ -35,6 +36,7 @@ def run(J, apply):
     vt = [x for x in D['tracks'] if x['type'] == 'video'][0]; t = 0
     for i, s in enumerate(vt['segments']):
         d = min(int(J['durs'][i] * 1e6) if 'durs' in J else CLIP, vm[s['material_id']].get('duration') or CLIP)
+        if J.get('keep'): s['volume'] = 0.0; t = s['target_timerange']['start'] + s['target_timerange']['duration']; continue
         s['source_timerange'] = {'start': 0, 'duration': d}
         s['target_timerange'] = {'start': t, 'duration': d}; s['volume'] = 0.0; t += d
     TOTAL = t; D['duration'] = t; starts = [s['target_timerange']['start'] for s in vt['segments']]

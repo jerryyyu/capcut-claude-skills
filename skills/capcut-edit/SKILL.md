@@ -514,3 +514,12 @@ local clips were trashed: Asia-trip verticals, Beijing (`0405`), Eva Air (`0520`
 point at the SSD — opening/re-exporting them needs the SSD mounted. Kept local:
 horizontal YouTube footage (Tokyo `0308 (1)`, `0503`, `0614 (1)`, `0615`, `0625`),
 Yamada `0815 (6)`, all Sep/Oct 2026 drafts, unedited drafts.
+
+**Sandbox grants are per file (found 2026-12-15).** CapCut keeps one security-scoped
+bookmark per media path in `~/Library/Containers/com.lemon.lvoverseas/Data/Library/Preferences/com.lemon.lvoverseas.plist`
+(key = absolute path, value = bookmark bytes signed by the sandbox, so we can't write them). A file that
+was trashed and then re-copied from the SSD keeps a stale bookmark that points at the old file, so it shows
+as missing. A file CapCut never imported has no bookmark at all. Either way, the fix is in the app: open the
+project → **Import** → open the folder → **Cmd+A** → Open, then reopen the project. Prefer Finder
+"Put Back" over re-copying when restoring clips that a draft already used. Check coverage by comparing
+the draft's `materials.videos[].path` against the plist keys.

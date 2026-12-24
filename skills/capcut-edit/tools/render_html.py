@@ -16,9 +16,10 @@ tmp = tempfile.mkdtemp(prefix='render_')
 def shot(i):
     t = int(i * 1000 / A.fps); out = f'{tmp}/{i:05d}.png'
     for _ in range(3):
-        subprocess.run([CHROME, '--headless=new', '--hide-scrollbars', '--disable-gpu', '--window-size=1920,1080',
+        try: subprocess.run([CHROME, '--headless=new', '--hide-scrollbars', '--disable-gpu', '--window-size=1920,1080',
                         f'--user-data-dir={tmp}/prof{i % A.jobs}', '--virtual-time-budget=1500',
-                        f'--screenshot={out}', f'{url}?{A.query}&t={t}'], capture_output=True)
+                        f'--screenshot={out}', f'{url}?{A.query}&t={t}'], capture_output=True, timeout=40)
+        except subprocess.TimeoutExpired: continue      # Chrome sometimes hangs: retry the frame
         if os.path.exists(out) and os.path.getsize(out) > 0: return
     print('FAILED frame', i)
 with ThreadPoolExecutor(A.jobs) as ex: list(ex.map(shot, range(n)))

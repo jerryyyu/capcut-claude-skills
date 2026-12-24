@@ -13,6 +13,14 @@ tanim=[a for a in T['materials']['material_animations'] if a['id']==tseg['extra_
 LEAD_IN=200000  # no subtitle in the first 0.2 s (Jerry's preference)
 SUB_Y=-800/1920  # CapCut UI Y -800 (stored = UI px / canvas height 1920)
 FIX={
+ '1218':{('huachinango','tigre'):'leche de tigre',('queen',):'clean',('comfy',):'confit',('baked',):'big',('roe',):'roe',('berry',):'berry',('dulce',):'dulce'},
+ '1218 (2)':{('tijuana',):'Tijuanita',('michoacan',):'Michoacán'},
+ '1218 (7)':{('aeromexico',):'Aeroméxico',('skyteam',):'SkyTeam',('tang',):'tang'},
+ '1209 (1)':{('hassan',):'Hasung',('automix',):'Atomix',('geranium',):'Geranium',('and','doya'):'nduja',('tang',):'tang'},
+ '1218 (1)':{('bariya',):'birria',('testata',):'tostada'},
+ '1218 (3)':{('chicharron',):'chicharrón'},
+ '1218 (4)':{('chupa',):'Chilpa',('cracks',):'packs'},
+ '1218 (6)':{('jenny',):'Jenni'},
 '1214':{('mong','won'):'Mangwon'},
  '1001 (3)':{('scars',):"Scarr's",('hot','boy','slice'):'hotboi slice'},
  '1001 (8)':{('muno',):'Moono',('bossom',):'bossam',('nappa',):'napa',('kalbi','jim'):'galbi-jjim',('soba',):'sotbap',('bronzino',):'branzino',('dry','aged'):'dry aged'},
@@ -45,6 +53,8 @@ FIX={
  '1102':{('corn','wire'):'corn layer',('ube','latte'):'ube latte',('ube',):'ube'},
  '1102 (4)':{('lansingburg',):'Williamsburg',('doha','ice','blender'):'douhua einspanner'},
  '1101':{('juok',):'Joo Ok',('rainbow',):'rainbow',('handbooks',):'hanbok',('leaves',):'sleeves',('sugebi',):'sujebi',('punch','on'):'banchan',('punch on',):'banchan',('yakwa',):'yakgwa',('lettuce',):'medley',('fruit',):'root',('peanut',):'pine nut'},
+ '1018 (11)':{('gangnam',):'Gangneung',('dongwa',):'Donghwa',('punch','on'):'banchan',('punch on',):'banchan',('soybeans','stew'):'soybean stew',('champon',):'jjamppong'},
+ '1018 (10)':{('hwae',):'hwe',('socho',):'Sokcho',('punch','on'):'banchan',('punch on',):'banchan',('but','how'):'by how',('mix','in'):'mixed in',('fish','john'):'fish jeon',('hoy','potter'):'hwe platter',('choco','gochujang'):'chogochujang',('som',):'ssam'},
  '1018 (21)':{('fatter',):'fattier'},
  '1018 (2)':{('punchon',):'banchan'},
  '1018':{('korean','air','piping','pop'):'Korean Air bibimbap',('yakwa',):'yakgwa',('3','3','3'):'3-3-3',('hot','pocket'):'hot pocket'},

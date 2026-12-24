@@ -40,14 +40,38 @@ Kinds: `D` day card ("Day 3" + "Gyeongju, Yeosu"), `T` stop title (name + area),
 - A **stop title** sits on the storefront/sign clip; sights get a title too (temples, bridges, markets).
 - **Dish labels** go on the clip where the dish first appears, ~2.3 s, lower-case like his.
 - **Day cards** at the first clip of each calendar day; update an earlier day's sub-line if the route grew.
+  Find the days from DJI file timestamps with a **4am cutoff** (after-midnight clips belong to the night
+  before; Vegas `0625` Bellagio-after-Absinthe was 00:xx). `D` works on any draft, including ones whose other
+  text is in the shorts' style. Sub-line = areas ("Chinatown, The Strip"); last half-day = "Flying home".
+  Flag when the day count contradicts the title ("3 days in Las Vegas" vs 4 calendar dates).
 - Not every clip needs text; drives and hotel rooms usually don't.
+- **Transition clicks = song changes only** (Jerry, 2026-12-15: "too many click sounds — it should only be
+  when we have transition in between songs"). "Mouse click 1" (0.77 s, vol 1.0) 0.37 s before each music
+  segment that starts after 0:00 — verified on `1024`, `0405`, `0614 (1)`; NOT before every title.
+  `queue/plans/lfv_clicks.py "<draft>"` removes all clicks and rebuilds them from the music track, so
+  re-run it after any music change.
 
 ## 4. Script (research + voice)
 Write into the Claude Doc "Voiceover Scripts — Seoul LFV + SFV backlog"
 (your own scripts doc — set its link here),
 one `###` section per beat headed `time · beat`. Follow [[jerry-voice]] exactly; the LFV specifics that
 came out of comparing his recorded `1024` with my script:
-- One **tight draft line per beat**. He wrote his own lines and ignored menus of options.
+- One draft per beat, not menus of options (he ignored those) — but **err long, with extra descriptors**
+  (Jerry, 2026-12-15: "bias towards the script being too long or extra descriptors"). He trims; he can't
+  add color he wasn't given. Size beats at ~3.5 w/s of the gap, then overshoot.
+- **Describe what's on screen, per beat** — tile the gap clips first and write from the frames:
+  - drinks/desserts: layers, texture, flavor ("sweet banana milk under earthy matcha, grassy finish");
+  - hotel room like Park Hyatt / Cosmo: room type (ask), living area, bed, bathroom details, the view;
+  - walks between stops: the landmarks passed in order (Paris, Caesars fountains, Sphere, Wynn waterfall);
+  - shows/attractions: venue, setting, what happens, one fact (Absinthe's Spiegeltent, the Gazillionaire);
+  - shops: the specific things on the shelves (produce plushies with faces, Miffy blind boxes).
+  Footage can answer questions too: the conservatory's golden horses = Year of the Horse.
+- **Places get descriptors like dishes do** (Jerry, 2026-12-16 on LA): for every cafe, restaurant, market or
+  sight, describe the space from the frames (colors, materials, signage, crowd, smell, what's on the
+  shelves) plus one "why it's popular" fact, the same way a dish gets texture + flavor.
+- **One unified script per LFV** (Jerry: "just give me one unified script"): a single top-to-bottom section
+  timed to the current cut, ▶ marking his recorded VO and a line for every gap. When the cut changes,
+  replace the section; don't stack "context pass" / "gap fill" blocks.
 - **At most one fact per stop**, and only about what's on screen (Starfield's 50,000 books, Dabotap on the
   10-won coin, Chodang tofu made with seawater). History lessons get cut.
 - Dish beat = how it's served → texture with cause → "I love how…" → one balance line for heavy dishes.
@@ -58,12 +82,47 @@ came out of comparing his recorded `1024` with my script:
 - Facts: verify or flag in a Sources section; names come from signs, not memory.
 Pull live-audio facts from the LFV's auto-captions when he has generated them.
 
+### LFVs built from posted shorts (Vegas `0625`, LA `1215`, fine dining `1210`)
+- Copy each short's recorded VO in (`queue/plans/finedining_vo.py` / `la_vo.py`; overlapping clips go in
+  lanes on extra audio tracks), then measure coverage: merge `record` intervals, list gaps > 4 s. Typical
+  coverage is only 25–40%, so the "gap lines" section is most of the script.
+- **Respace when the LFV section is longer than the short.** Copied VO keeps the short's internal timing,
+  so a 1:54 short inside a 4:33 section (Joo Ok) bunches every line at the start, ahead of its dish. Anchor
+  each clip to its dish label instead.
+- A short with a script he wrote but never recorded (Oyatte `1209 (1)`): reuse his lines verbatim (typos
+  fixed), mark them YOURS vs NEW, and add color around them.
+- Compilations (fine dining): opening promise over the first map, a transition per map card, a close that
+  compares all stops and asks his favorite.
+
+### Frames for many clips
+`qlmanage -o` needs an existing dir per call; run 6 in parallel with a Python ThreadPoolExecutor (one temp
+dir per clip, then move the PNG). Don't use `sips --cropOffset` to slice a tall contact sheet (it crops from
+the wrong origin); build one sheet per time range instead.
+
 ## 5. After Jerry records
 1. **VO check**: every `record` segment at 1.2×, volume 3.16, no overlaps.
+   `queue/plans/vo_normalize.py "<draft>"` fixes all three. CapCut's 1.201–1.206 counts as 1.2.
+   VO copied in from shorts carries over the shorts' misses, such as clips left at 1.0× or 1.1× and
+   +13/+14 dB, so run it on every LFV built from shorts.
 2. **Copyright audit** (before export): list music tracks per section and every clip with volume > 0.
-   Mute market/shop/café/festival clips under VO. "Soul Instrumental Music"
+   Mute market/shop/café/festival clips under VO. Banned (claimed): "Instrumental Inspirational Piano Background" (7378289089068271635, Joo Ok in 1210). "Soul Instrumental Music"
    (music_id 7449267683298265097) got `1024` claimed twice — never use it; treat CapCut library tracks as
    unproven. Tell Jerry to upload private/unlisted first and wait for YouTube's copyright check.
+   **Filling a music bed** (Vegas, Dec 2026; Jerry chose this over YouTube Audio Library): reuse tracks
+   from his posted vlogs (Saturday, Lazy Afternoon, Lazy River, Golden Hour, SUNNY DAY, Filtered Sunlight,
+   MINI VLOG., Natural Emotions, Mahogany Moon, Horizon Glow, Chill Daily Groove), cloned from the donor
+   segment with its fades, vol 0.316, cut at a stop-title boundary (≥30 s per track, no 20-second tail
+   track). **Live audio**: mute by section — keep only sit-down meals at 0.1; mute casinos, shows, shops,
+   attractions, bars and loud-music restaurants (Best Friend). Pattern: `queue/plans/vegas_audio.py`.
+   **Music tools** (generic, `queue/plans/`, dry-run unless `--apply`):
+   - `music_fill.py "<draft>" "<track>" <donor> [--db -10]` fills every music gap over 5 s. Re-run the
+     gap check after any swap or trim, because Jerry's trims leave holes.
+   - `music_volume.py "<draft>" [--db -10]` puts every music segment at one level. **All music stays at
+     −10 dB (0.316)**: some donor segments come in at −20 (0.1), so check after every clone
+     (Jerry: "yea should be consistent").
+   - Swapping songs between slots: `vegas_music_swap.py` is the pattern (swap materials, keep the slot
+     lengths, fill the remainder from the pool). His pick for the intro: Golden Hour.
+   - After any music change, re-run `lfv_clicks.py`.
 3. **Sizzle reel**: 15 × 1 s best shots at the head (food close-ups alternating with sights), title cloned
    from `1024`'s opening (small line / big word / third line), everything else rippled later. Pattern:
    `queue/plans/roadtrip_sizzle.py` (picks by label text + clip offset; **preview the exact files** before
@@ -73,6 +132,98 @@ Pull live-audio facts from the LFV's auto-captions when he has generated them.
    Natural Earth coastline, camera zooms per day, photo card per stop from the footage, day chapter cards,
    MP4 export button). Swap `STOPS`, `LEGS` (drive minutes), and `PHOTOS`.
 5. SFVs from this LFV → [[lfv-to-sfv]].
+
+## 6. Finish pass (before Jerry exports)
+Vegas `0625` (Dec 2026) was the fastest LFV so far. The order that worked:
+1. Days and text → music bed and muting → clicks → script → Jerry records → he trims.
+2. **After his final trim, run `tools/lfv_audit.py "<draft>"`** (read-only, fine while CapCut is open),
+   then list every clip with live audio by timeline time. KEEP ranges written in seconds drift after
+   trims: on Vegas, Fremont Street and the airport lounge slid into "meal" ranges and stayed unmuted.
+   Also read the text list for spelling (s'mores, za'atar, 85°C) and for capitals in lowercase labels.
+   Then re-check everything against the new timeline:
+   - music: no gaps, every segment at 0.316;
+   - clicks: rebuild them with `lfv_clicks.py`;
+   - VO: run `vo_check.py`;
+   - LUT: the adjust layer should cover 0 → end at 0.5 (Bennetts800_Daylight, his house grade; he asks
+     "strength 50?", and the answer is yes);
+   - day count vs title.
+3. Script headings in the doc drift as he trims (17:39 → 17:23 → 16:07 on Vegas). Re-time them only if he
+   is still recording; otherwise leave them.
+4. Copyright: upload private or unlisted first and wait for YouTube's check (see §5.2).
+5. Footage stays local until the video is **posted**, not just exported.
+
+## 7. Combo LFV from shorts — the fine dining `1210` recipe (Dec 19 2026)
+Jerry: "the whole video e2e feels very cohesive with a strong narrative and joining animations and sound and
+video together." Same shape for the next combos (Japanese fine dining `1219`, kaiseki, omakase…).
+
+**Structure**: sizzle (15 × 1 s) → per stop: route-map clip → stop title card (name / full street address,
+Michelin-star PNG overlay) → the stop, cut to its short's VO → rating card → … → last rating card (longer, carries
+the close) → outro animation (map pull-back + final ranking + "Thanks for watching" / subscribe).
+Scripts: `queue/plans/finedining_cut.py` (re-cut to the shorts' timing + VO pauses + music),
+`finedining_fix_labels.py`, `finedining_swap_visuals.py` (re-renders in, ripples, stretches crossing music),
+`finedining_michelin.py`, `finedining_outro.py`, `finedining_clicks.py`, `finedining_sound_fix.py`;
+visuals in `~/Desktop/Korean Fine Dining {Map,Ratings}.html` → `render_html.py` → `Korean Fine Dining MP4s/`.
+
+**Footage — keep, don't drop.** My re-cut fitted each section to the short's length and kept only a subset of
+clips (Joo Ok 50/101, Oyatte 76/111); Jerry put a lot of them back by hand. Default to *every* horizontal
+clip from the meal: lengthen the section (VO pauses, slower pacing, music) instead of cutting clips, and never
+drop clips silently — report "kept N of M" per stop and ask before going under ~90%. Also check for meal
+clips outside the rough-cut window (arrival, exit shots) and vertical-only moments (Atomix chopstick roll).
+
+**Labels — verify every one by frame.** Placing labels on "the horizontal clip shot nearest the short's
+vertical clip" put fluke on the squid ink ball and foie gras on a tea bottle. After any (re)cut: contact
+sheet per section with the label each clip sits under, fix by eye, drop labels whose dish has no footage
+(fluke, foie gras), split umbrella labels (Oyatte "petit fours" → one label per dessert from the short).
+Labels go by clip *file name* so they survive Jerry's trims.
+
+**VO spacing**: shorts' VO pieces are back-to-back (gap 0). Add 0.5 s between lines and 0.9 s where a new
+dish starts (LA median 0.57 s, p75 1.27 s; ~82–90 % VO coverage). Stretch the footage with it.
+
+**Rating card** (`Ratings.html`, `?n=k&t=ms`) — the final, simplified design Jerry loved (Fable pass,
+Dec 19; the first version "felt quite heavy with a ton of info and a bunch of different fonts"):
+photo + **overall /10 as the single hero number**; name; area (one muted line); **superlative + one-line
+reason** in gold italic ("The most OG" / "Kicked off NYC's Korean fine dining scene"); **Flavor /
+Creativity / Hospitality** bars with a hairline then "Tasting menu · $X per person" as the last row;
+leaderboard of rank · name · score only, current restaurant in pin-red. **Cut**: star row, "Highly
+Recommend" verdict, Michelin line (stars live on title cards + maps), "RESTAURANT n OF 4", Korean name,
+mini stars/areas in the board, Value. One family (system-ui), title-case labels, one italic accent, one
+tracked-caps header. Teal gradient background like the maps (black felt harsh). Stars stay in the data
+only as the ranking tiebreak (overall → stars → order shown).
+Cards 1…n−1 are **6 s** (animation settles ~5 s; no dead air even when the card has no VO); the last card is
+14 s for the close. **Scores must back the superlatives** — check before rendering (Oyatte "most creative"
+needed the top Creativity score; Jerry re-scored). Prices: Tock/official pages, state which course.
+
+**Map transitions are a default now** (Jerry, Dec 19: "i also like the map transition idea for future
+videos"). Any multi-stop LFV (city vlogs, combos, road trips) gets a ~5.7 s route-map clip before each stop:
+camera flies from the previous pin to the next, the new pin drops, the route draws, and a card shows the
+stop. It also carries the next song's start and click. Build the map HTML for the city from `Korean Fine
+Dining Map.html` (Manhattan) or `Korea Road Trip - Immersive v3.html` (country scale). Swap the stops,
+coordinates, photos and labels, and render with `?stop=k`.
+
+**Maps** (`Map.html`, `?stop=k`, `?outro=1`): photo card with the dish caption *on the photo*, price as its
+own footer row, Michelin icons transparent (no cream halos), labels hidden when clipped by any edge or the
+left panels. Run a design review (a Fable subagent caught 3 overlaps + clipped labels) and screenshot several
+timestamps per clip before rendering.
+
+**Title**: a long small line ("KOREAN FINE DINING") doesn't fit the Seoul "3 days in" slot — centre it in
+his house font (RailroadGCC) above a bigger main word, hangul as a tilted signature; house drop shadow.
+Mock it in HTML with the real font files over the actual frame first. Michelin PNG on title cards: y 0.2426,
+scale 0.2 (his Holbox placement).
+
+**Music + sound**: one song per stop, changing on the map clip (never mid-meal), click 0.3 s before each
+change, Golden Hour only on the sizzle ([[golden-hour-sizzle-only]]). Sound check before export: music gaps
+(Jerry's sizzle trim left 0.5 s of silence), clicks on the changes, VO overlaps/past end, live-audio clips,
+VO spread (`vo_level.py "<draft>"`), and audio running past the last clip (music ran 10 s over black → the
+outro filled it).
+
+**Queue / CapCut gotchas**: a queued edit applied while CapCut is closed can be lost if Jerry then reopens and
+saves an old in-memory state (the dessert labels vanished) — after he's been editing, re-verify recent edits.
+`backup()` only keeps the oldest copy, and that got replaced; take a named snapshot
+(`.<draft>.snapshot-MMDD`) before any rebuild, and carry Jerry's manual edits over (his title tweak) instead
+of overwriting them.
+
+**Description**: ranking block (score · superlative · Michelin · price), chapters from the map clips, addresses.
+Thumbnail check: price + Michelin count must belong to the same restaurant.
 
 ## Hand-off
 Each pass: what changed (clip counts, minutes, text added), what's guessed, and what needs Jerry
