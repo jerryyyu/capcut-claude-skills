@@ -23,6 +23,11 @@ before every write (else queue it); back up before edits; Jerry checks in CapCut
   gaps; stop at the obvious boundary (landing somewhere else, a different trip). Jerry may delete clips
   in CapCut, so **refer to clips by file name, never by index** in later plans.
 
+## 1b. Jolt check (right after assembly, before text, script or voice)
+Run [[jolt-check]] on the new draft as soon as the clips are in. Jerry asked for it this early (Dec 24 2026).
+Nothing is timed to the clips yet, so just trim the jolts off; no need to slow clips to hold their slot.
+Confirm hits by eye, let Jerry pick on a review page with looping clips, then run it again before export.
+
 ## 2. Names table (before any text or script)
 Tile every clip (`tools/grab` + `sheet`, 50 per sheet, 10 columns) and read signs, menus and receipts.
 Send Jerry one table: stop → name from the sign → area; dishes per stop; and what's uncertain. Past

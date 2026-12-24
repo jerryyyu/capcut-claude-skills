@@ -50,6 +50,8 @@ existed as one of Jerry's own drafts).
 Title stack follows the SFV rules (header above = cuisine/what you ate, title = place broken onto short
 lines, under = `<area> <city>`). Rating only when Jerry gives one.
 
+After building, run [[jolt-check]] on the new short and trim any jolts before Jerry records or adds captions.
+
 ## 4. VO files — the "media not found" trap
 Recorded VO paths are **draft-relative** (`##_draftpath_placeholder_…##/audio_record/x.aac`). Any time VO
 segments are cloned into another draft, the `.aac` files must be copied into that draft's `audio_record/`

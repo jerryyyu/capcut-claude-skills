@@ -1,12 +1,17 @@
 ---
 name: jolt-check
-description: Find camera jolts (sudden shakes, swivels, the camera dropping away) at the start and end of clips in a CapCut draft, and show each one as a strip of frames to confirm. Use when Jerry says "check for shakiness", "find the jolts", "this clip is shaky at the end", "swivel", "anything else jumpy?", or before exporting a long video. The check never writes to the draft; fixes are a separate step.
+description: Find camera jolts (sudden shakes, swivels, the camera dropping away) at the start and end of clips in a CapCut draft, and show each one as a strip of frames to confirm. Use when Jerry says "check for shakiness", "find the jolts", "this clip is shaky at the end", "swivel", "anything else jumpy?", right after assembling clips for a new long video or short (before voiceover), and again before export. The check never writes to the draft; fixes are a separate step.
 ---
 
 # /jolt-check - find shaky clip starts and ends
 
 Built Dec 2026 after Jerry spotted three shaky stretches by eye in the Korea road trip. Most jolts come from pressing
 record or stop: the last 0.1-0.3 s of a clip swings away. Reads drafts through [[capcut-edit]] (`tools/draftlib.py`).
+
+## When to run it
+**First pass: right after the clips are assembled**, before labels, script or voiceover (Jerry, Dec 24 2026: "apply the
+jolt check earlier in the video making process"). Same for new shorts. At that point just trim the jolt off.
+Second pass before export, to catch new cuts; by then keep each clip's slot (step 4).
 
 ## 1. Scan
 ```bash
