@@ -1,0 +1,67 @@
+# Checks only: these are standalone stdlib scripts, not a package. Run `ruff check` and `pyright` from here.
+[tool.ruff]
+target-version = "py39"
+line-length = 120
+# One-off scripts kept as they ran on one draft each (see README).
+extend-exclude = [
+    "skills/audio-edit/examples", "*.md",
+    # Not converted to the strict rules yet.
+    "skills/capcut-edit/tools/blur_check.py",
+    "skills/capcut-edit/tools/drop_maps.py",
+    "skills/capcut-edit/tools/grade.py",
+    "skills/capcut-edit/tools/lfv_script.py",
+    "skills/capcut-edit/tools/media_library.py",
+    "skills/capcut-edit/tools/sfv_add.py",
+    "skills/capcut-edit/tools/sfv_refit.py",
+    "skills/capcut-edit/tools/slow_check.py",
+    "skills/capcut-edit/tools/swap_clips.py",
+    "skills/capcut-edit/tools/tidy_backups.py",
+]
+
+[tool.ruff.lint]
+preview = true
+explicit-preview-rules = true
+select = [
+    "F", "E", "B", "PIE", "PL", "RUF", "UP", # bugs and current syntax
+    "C90", "PLR1702",                        # size: complexity and nesting
+    "ANN", "ARG", "FBT", "BLE",              # typed signatures, no flag arguments, no blanket except
+    "SIM", "RET", "C4", "PERF", "ERA",       # the shorter form, no dead code
+]
+ignore = [
+    "PLR2004", # timings and positions are house-style numbers explained beside them
+    "RUF001", "RUF002", "RUF003", # captions and dashes are intended characters
+]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pylint]
+max-branches = 10
+max-args = 6
+max-nested-blocks = 3
+
+[tool.ruff.lint.per-file-ignores]
+"skills/capcut-edit/tools/alt_subs.py" = ["E501"] # one line per draft in FIX and LAYOUT
+# These find the library in the installed skills folder, so the import follows a sys.path line.
+"skills/audio-edit/tools/*.py" = ["E402"]
+"skills/jolt-check/tools/*.py" = ["E402"]
+
+[tool.pyright]
+typeCheckingMode = "strict"
+pythonVersion = "3.9"
+include = ["skills"]
+exclude = [
+    "skills/audio-edit/examples",
+    # Not converted yet, as above.
+    "skills/capcut-edit/tools/blur_check.py",
+    "skills/capcut-edit/tools/drop_maps.py",
+    "skills/capcut-edit/tools/grade.py",
+    "skills/capcut-edit/tools/lfv_script.py",
+    "skills/capcut-edit/tools/media_library.py",
+    "skills/capcut-edit/tools/sfv_add.py",
+    "skills/capcut-edit/tools/sfv_refit.py",
+    "skills/capcut-edit/tools/slow_check.py",
+    "skills/capcut-edit/tools/swap_clips.py",
+    "skills/capcut-edit/tools/tidy_backups.py",
+]
+extraPaths = ["skills/capcut-edit/tools"]

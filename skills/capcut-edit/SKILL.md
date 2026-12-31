@@ -20,7 +20,7 @@ All in `~/.claude/skills/capcut-edit/tools/` (set up 2026-11-03):
 
 | tool | what it does |
 |---|---|
-| `draftlib.py` | `load(name)`, `save(name, D, duration)` (writes all 6 copies, refuses if CapCut is open, checks refs), `backup(name)`, `stack_y(title,size)`, `title_size(title)` |
+| `draftlib.py` | `load(name)`, `save(name, D, duration)` (writes all 6 copies, refuses if CapCut is open, checks refs), `backup(name)`, `stack_y(title,size)`, `title_size(title)`, plus the typed draft shapes and the shared edits: `clone`, `place`, `add_segment`, `add_footage`, `set_text`, `replace_paths`. Check changes with `ruff check` and `pyright` (settings in the repo's `pyproject.toml`) |
 | `sfv_pass.py jobs.json [--apply]` | full SFV pass — trim 1.5 s, mute, grade, title stack (spacing table), size-13 labels, rating. Job format in its docstring. Dry-run prints the label timings to check |
 | `alt_subs.py "<draft>" [--apply]` | 2-word TikTok subtitles from his auto-captions; per-draft `FIX` (mishearings) and `LAYOUT` (size/y) dicts at the top |
 | `sheet.sh "<draft>" [out.jpg] [cols] [--time] [--from S]` | contact sheet of every clip (label = clip index, or timeline second with `--time`); builds `bin/sheet` from `sheet.swift` on first use |

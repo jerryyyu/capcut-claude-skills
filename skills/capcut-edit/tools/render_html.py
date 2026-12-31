@@ -1,33 +1,74 @@
-# render_html.py "<file.html>" "<query, e.g. day=1>" <seconds> <out.mp4> [--fps 30] [--jobs 6]
-# Renders an animated HTML page that supports ?t=<ms> (one still frame per URL) to MP4: headless Chrome screenshots
-# every frame in parallel, then frames2mp4 (AVFoundation) encodes them. Used for the route / restaurant maps.
-import sys, os, subprocess, tempfile, shutil, argparse, urllib.parse
+"""render_html.py "<file.html>" "<query, e.g. day=1>" <seconds> <out.mp4> [--fps 30] [--jobs 6]
+                [--size 1080,1920] [--minkb N]
+Renders an animated HTML page that supports ?t=<ms> (one still frame per URL) to MP4: headless Chrome screenshots
+every frame in parallel, then frames2mp4 (AVFoundation) encodes them. Used for the route / restaurant maps."""
+
+from __future__ import annotations
+
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import urllib.parse
 from concurrent.futures import ThreadPoolExecutor
-ap = argparse.ArgumentParser(); ap.add_argument('html'); ap.add_argument('query'); ap.add_argument('seconds', type=float)
-ap.add_argument('out'); ap.add_argument('--fps', type=int, default=30); ap.add_argument('--jobs', type=int, default=6); ap.add_argument('--minkb', type=int, default=0, help='retake frames smaller than this: blank screenshots taken before the page drew'); ap.add_argument('--size', default='1920,1080', help='w,h: 1080,1920 for vertical'); A = ap.parse_args()
-HERE = os.path.dirname(os.path.abspath(__file__))
-F2M = f'{HERE}/frames2mp4'
-if not os.path.exists(F2M):
-    subprocess.run(['swiftc', '-O', f'{HERE}/frames2mp4.swift', '-o', F2M], check=True)
-CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-url = 'file://' + urllib.parse.quote(os.path.abspath(A.html))
-n = int(A.seconds * A.fps) + 1
-tmp = tempfile.mkdtemp(prefix='render_')
-def shot(i, wait=40, budget=1500):
-    t = int(i * 1000 / A.fps); out = f'{tmp}/{i:05d}.png'
-    for k in range(6):
-        try: subprocess.run([CHROME, '--headless=new', '--hide-scrollbars', '--disable-gpu', f'--window-size={A.size}',
-                        f'--user-data-dir={tmp}/prof{i % A.jobs}', f'--virtual-time-budget={budget * (k + 1)}',
-                        f'--screenshot={out}', f'{url}?{A.query}&t={t}'], capture_output=True, timeout=wait)
-        except subprocess.TimeoutExpired: continue      # Chrome sometimes hangs: retry the frame
-        if os.path.exists(out) and os.path.getsize(out) > A.minkb * 1024: return True
+
+ENCODER = f"{os.path.dirname(os.path.abspath(__file__))}/frames2mp4"
+CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+
+
+def shoot(url: str, png: str, chrome: list[str], min_bytes: int, *, patient: bool) -> bool:
+    """Take one frame, giving the page longer to draw on each try."""
+    timeout, budget = (150, 4000) if patient else (40, 1500)
+    for attempt in range(1, 7):
+        command = [CHROME, *chrome, f"--virtual-time-budget={budget * attempt}", f"--screenshot={png}", url]
+        try:
+            subprocess.run(command, capture_output=True, timeout=timeout, check=False)
+        except subprocess.TimeoutExpired:  # Chrome sometimes hangs: retry the frame
+            continue
+        if os.path.exists(png) and os.path.getsize(png) > min_bytes:
+            return True
     return False
-with ThreadPoolExecutor(A.jobs) as ex: ok = list(ex.map(shot, range(n)))
-bad = [i for i in range(n) if not ok[i]]                # busy Mac: retake the missed frames one at a time, with patience
-if bad: print('retaking', len(bad), 'frames', flush=True)
-bad = [i for i in bad if not shot(i, 150, 4000)]
-if bad: shutil.rmtree(tmp, ignore_errors=True); sys.exit(f'FAILED frames {bad}')
-for d in os.listdir(tmp):
-    if d.startswith('prof'): shutil.rmtree(f'{tmp}/{d}', ignore_errors=True)
-subprocess.run([F2M, tmp, A.out, str(A.fps)], check=True)
-shutil.rmtree(tmp, ignore_errors=True)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("html")
+    ap.add_argument("query")
+    ap.add_argument("seconds", type=float)
+    ap.add_argument("out")
+    ap.add_argument("--fps", type=int, default=30)
+    ap.add_argument("--jobs", type=int, default=6)
+    ap.add_argument("--minkb", type=int, default=0, help="retake smaller frames: blank, taken before the page drew")
+    ap.add_argument("--size", default="1920,1080", help="w,h: 1080,1920 for vertical")
+    o = ap.parse_args()
+    if not os.path.exists(ENCODER):
+        subprocess.run(["swiftc", "-O", f"{ENCODER}.swift", "-o", ENCODER], check=True)
+    page = f"file://{urllib.parse.quote(os.path.abspath(o.html))}?{o.query}"
+    work = tempfile.mkdtemp(prefix="render_")
+    frames = f"{work}/frames"
+    os.mkdir(frames)
+
+    chrome = ["--headless=new", "--hide-scrollbars", "--disable-gpu", f"--window-size={o.size}"]
+
+    def render(i: int, *, patient: bool = False) -> bool:
+        profile = f"--user-data-dir={work}/profile{i % o.jobs}"
+        url = f"{page}&t={int(i * 1000 / o.fps)}"
+        return shoot(url, f"{frames}/{i:05d}.png", [*chrome, profile], o.minkb * 1024, patient=patient)
+
+    with ThreadPoolExecutor(o.jobs) as pool:
+        done = list(pool.map(render, range(int(o.seconds * o.fps) + 1)))
+    failed = [i for i, ok in enumerate(done) if not ok]
+    if failed:  # busy Mac: retake the missed frames one at a time, with patience
+        print("retaking", len(failed), "frames", flush=True)
+        failed = [i for i in failed if not render(i, patient=True)]
+    if failed:
+        shutil.rmtree(work, ignore_errors=True)
+        sys.exit(f"FAILED frames {failed}")
+    subprocess.run([ENCODER, frames, o.out, str(o.fps)], check=True)
+    shutil.rmtree(work, ignore_errors=True)  # Chrome can still hold a profile open
+
+
+if __name__ == "__main__":
+    main()

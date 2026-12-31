@@ -1,67 +1,179 @@
 #!/usr/bin/env python3
-# vo_report.py "<draft>" [--from S] [--to S] [--wav out.wav]   gaps, levels and speed of every VO line + music check
-# vo_report.py "<draft>" --raw <recording.aac>                 speech spans in one recording (where to cut)
-# Read-only: never writes to the draft. --wav renders the trimmed VO in place on the timeline, for tools/transcribe.
-import sys, os, math, wave, array, argparse, subprocess, statistics
-sys.path.insert(0, os.path.expanduser('~/.claude/skills/capcut-edit/tools'))
-from draftlib import *
-ap = argparse.ArgumentParser(); ap.add_argument('draft'); ap.add_argument('--from', dest='lo', type=float, default=0)
-ap.add_argument('--to', dest='hi', type=float, default=1e9); ap.add_argument('--wav'); ap.add_argument('--raw'); O = ap.parse_args()
-S = 1_000_000; SR = 16000; W = SR // 20; CACHE = os.path.expanduser('~/.cache/vo-level'); os.makedirs(CACHE, exist_ok=True)
-BANNED = ('7449267683298265097', '7378289089068271635'); BANNED_NAMES = ('Soul Instrumental Music', 'Instrumental Inspirational Piano Background')
-TIGHT, LONG = .30, 1.5
-X, _ = load(O.draft); A = {m['id']: m for m in X['materials']['audios']}; pcm = {}
-def samples(f):
-    if f not in pcm:
-        w = f'{CACHE}/{f}.wav'
-        if not os.path.exists(w):
-            subprocess.run(['afconvert', '-f', 'WAVE', '-d', f'LEI16@{SR}', '-c', '1', f'{ROOT}/{O.draft}/audio_record/{f}', w], check=True)
-        a = array.array('h')
-        with wave.open(w) as h: a.frombytes(h.readframes(h.getnframes()))
-        pcm[f] = a
-    return pcm[f]
-def env(x): return [10 * math.log10(max(sum(v * v for v in x[i:i + W]) / W / 32768 ** 2, 1e-10)) for i in range(0, len(x) - W, W)]
-def level(x):
-    e = env(x)
-    if not e: return None
-    act = [v for v in e if v > max(e) - 25]; return 10 * math.log10(sum(10 ** (v / 10) for v in act) / len(act))
-if O.raw:
-    e = env(samples(O.raw)); top = sorted(e)[int(len(e) * .95)]; on = [v > top - 28 for v in e]; spans = []; i = 0
-    while i < len(on):
-        if on[i]:
-            j = i
-            while j < len(on) and any(on[j:j + 6]): j += 1     # joins pauses under 0.3 s
-            if (j - i) * .05 >= .15: spans.append((i * .05, j * .05))
-            i = j
-        i += 1
-    for k, (a, b) in enumerate(spans): print(f'{a:7.2f}-{b:7.2f}  speech {b-a:5.2f}s' + (f'   pause {spans[k+1][0]-b:.2f}s' if k + 1 < len(spans) else ''))
-    sys.exit()
-segs = [s for t in X['tracks'] if t['type'] == 'audio' for s in t['segments']]
-nm = lambda s: os.path.basename(A[s['material_id']].get('path') or '')
-st = lambda s: s['target_timerange']['start'] / S; en = lambda s: st(s) + s['target_timerange']['duration'] / S
-rec = sorted((s for s in segs if A[s['material_id']].get('type') == 'record' and O.lo <= st(s) < O.hi), key=st)
-if not rec: sys.exit('no recorded VO in that range')
-rows = []
-for s in rec:
-    q = s['source_timerange']; a = samples(nm(s))[int(q['start'] / S * SR):int((q['start'] + q['duration']) / S * SR)]
-    l = level(a); rows.append((s, a, None if l is None else l + 20 * math.log10(max(s.get('volume', 1), 1e-4))))
-med = statistics.median([l for s, _, l in rows if l is not None and s['source_timerange']['duration'] > 2 * S] or [l for _, _, l in rows if l is not None])
-flags = 0
-for k, (s, _, l) in enumerate(rows):
-    note = []
-    g = st(rows[k + 1][0]) - en(s) if k + 1 < len(rows) else None
-    if g is not None: note += ['OVERLAP'] if g < -.001 else ['tight'] if g < TIGHT - .005 else ['long'] if g > LONG else []
-    if l is not None and s['source_timerange']['duration'] > 2 * S and abs(l - med) > 2: note.append(f'level {l-med:+.1f} dB')
-    flags += bool(note)
-    print(f"{st(s):8.2f}-{en(s):8.2f}  {s.get('speed') or 1:.2f}x  vol {s.get('volume', 1):5.2f}  gap {'' if g is None else f'{g:5.2f}'}  {', '.join(note)}")
-print(f'\n{len(rows)} lines, {flags} flagged; speeds {sorted({round(s.get("speed") or 1, 2) for s in rec})}; median level {med:.1f} dB')
-for s in sorted((s for s in segs if A[s['material_id']].get('type') == 'music' and st(s) < O.hi and en(s) > O.lo), key=st):
-    m = A[s['material_id']]; n = m.get('name') or ''; b = str(m.get('music_id')) in BANNED or n in BANNED_NAMES
-    print(f"music {st(s):8.2f}-{en(s):8.2f}  {20*math.log10(max(s.get('volume', 1), 1e-4)):6.1f} dB  {n}{'  ** BANNED **' if b else ''}")
-if O.wav:
-    out = array.array('f', [0]) * int((min(O.hi, en(rec[-1])) + .5) * SR)
-    for s, a, _ in rows:
-        o = int(st(s) * SR); v = s.get('volume', 1); sp = s.get('speed') or 1
-        for i in range(min(int(len(a) / sp), len(out) - o)): out[o + i] += a[int(i * sp)] * v
-    with wave.open(O.wav, 'wb') as h: h.setnchannels(1); h.setsampwidth(2); h.setframerate(SR); h.writeframes(array.array('h', [int(max(-32000, min(32000, v))) for v in out]).tobytes())
-    print('wrote', O.wav)
+"""vo_report.py "<draft>" [--from S] [--to S] [--wav out.wav]   gaps, levels and speed of every VO line + music check
+vo_report.py "<draft>" --raw <recording.aac>                 speech spans in one recording (where to cut)
+Read-only: never writes to the draft. --wav renders the trimmed VO in place on the timeline, for tools/transcribe."""
+
+from __future__ import annotations
+
+import argparse
+import array
+import functools
+import math
+import os
+import statistics
+import subprocess
+import sys
+import wave
+from typing import TYPE_CHECKING, NamedTuple
+
+sys.path.insert(0, os.path.expanduser("~/.claude/skills/capcut-edit/tools"))
+from draftlib import BANNED_MUSIC, ROOT, S, Index, Segment, end, index, load, segments, start
+
+RATE = 16000
+FRAME = RATE // 20  # loudness is measured per 50 ms
+CACHE = os.path.expanduser("~/.cache/vo-level")
+BANNED_NAMES = ("Soul Instrumental Music", "Instrumental Inspirational Piano Background")
+TIGHT, LONG = 0.30, 1.5  # seconds between lines
+PAUSE = 6  # frames of silence that end a speech span
+
+if TYPE_CHECKING:
+    Samples = array.array[int]
+
+
+class Line(NamedTuple):
+    seg: Segment
+    samples: Samples
+    level: float | None  # dB as heard; None when the clip is too short to measure
+
+
+@functools.cache
+def samples_of(draft: str, file: str) -> Samples:
+    wav = f"{CACHE}/{file}.wav"
+    if not os.path.exists(wav):
+        os.makedirs(CACHE, exist_ok=True)
+        source = f"{ROOT}/{draft}/audio_record/{file}"
+        subprocess.run(["afconvert", "-f", "WAVE", "-d", f"LEI16@{RATE}", "-c", "1", source, wav], check=True)
+    samples = array.array("h")
+    with wave.open(wav) as w:
+        samples.frombytes(w.readframes(w.getnframes()))
+    return samples
+
+
+def decibels(power: float) -> float:
+    return 10 * math.log10(power)
+
+
+def loudness(samples: Samples) -> list[float]:
+    """dB of each frame."""
+    chunks = (samples[i : i + FRAME] for i in range(0, len(samples) - FRAME, FRAME))
+    return [decibels(max(sum(v * v for v in c) / FRAME / 32768**2, 1e-10)) for c in chunks]
+
+
+def speech_level(samples: Samples) -> float | None:
+    """Mean loudness of the frames within 25 dB of the loudest."""
+    levels = loudness(samples)
+    if not levels:
+        return None
+    speech = [v for v in levels if v > max(levels) - 25]
+    return decibels(sum(10 ** (v / 10) for v in speech) / len(speech))
+
+
+def print_speech_spans(samples: Samples) -> None:
+    levels = loudness(samples)
+    quiet = sorted(levels)[int(len(levels) * 0.95)] - 28
+    spans: list[list[int]] = []
+    for i in (i for i, v in enumerate(levels) if v > quiet):
+        if spans and i - spans[-1][1] < PAUSE:
+            spans[-1][1] = i + 1
+        else:
+            spans.append([i, i + 1])
+    spoken = [(a / 20, b / 20) for a, b in spans if b - a >= 3]
+    pauses = [f"   pause {q[0] - p[1]:.2f}s" for p, q in zip(spoken, spoken[1:])] + [""]
+    for (a, b), pause in zip(spoken, pauses):
+        print(f"{a:7.2f}-{b:7.2f}  speech {b - a:5.2f}s{pause}")
+
+
+def gain(seg: Segment) -> float:
+    return 20 * math.log10(max(seg.get("volume", 1), 1e-4))
+
+
+def measure(draft: str, idx: Index, seg: Segment) -> Line:
+    source = seg["source_timerange"]
+    begin, until = source["start"] / S, (source["start"] + source["duration"]) / S
+    file = os.path.basename(idx[seg["material_id"]].material["path"])
+    used = samples_of(draft, file)[int(begin * RATE) : int(until * RATE)]
+    level = speech_level(used)
+    return Line(seg, used, None if level is None else level + gain(seg))
+
+
+def gap_note(gap: float) -> list[str]:
+    if gap < -0.001:
+        return ["OVERLAP"]
+    if gap < TIGHT - 0.005:
+        return ["tight"]
+    return ["long"] if gap > LONG else []
+
+
+def print_lines(lines: list[Line]) -> None:
+    def measurable(line: Line) -> bool:
+        return line.level is not None and line.seg["source_timerange"]["duration"] > 2 * S
+
+    levels = [x.level for x in lines if x.level is not None]
+    usual = statistics.median([x.level for x in lines if x.level is not None and measurable(x)] or levels)
+    flagged = 0
+    gaps = [(start(q.seg) - end(p.seg)) / S for p, q in zip(lines, lines[1:])]
+    for line, gap in zip(lines, [*gaps, None]):
+        s = line.seg
+        notes = [] if gap is None else gap_note(gap)
+        if line.level is not None and measurable(line) and abs(line.level - usual) > 2:
+            notes.append(f"level {line.level - usual:+.1f} dB")
+        flagged += bool(notes)
+        shown = "" if gap is None else f"{gap:5.2f}"
+        timing = f"{start(s) / S:8.2f}-{end(s) / S:8.2f}  {s.get('speed') or 1:.2f}x  vol {s.get('volume', 1):5.2f}"
+        print(f"{timing}  gap {shown}  {', '.join(notes)}")
+    speeds = sorted({round(x.seg.get("speed") or 1, 2) for x in lines})
+    print(f"\n{len(lines)} lines, {flagged} flagged; speeds {speeds}; median level {usual:.1f} dB")
+
+
+def print_music(idx: Index, songs: list[Segment]) -> None:
+    for s in songs:
+        song = idx[s["material_id"]].material
+        name = song.get("name") or ""
+        banned = str(song.get("music_id")) in BANNED_MUSIC or name in BANNED_NAMES
+        mark = "  ** BANNED **" if banned else ""
+        print(f"music {start(s) / S:8.2f}-{end(s) / S:8.2f}  {gain(s):6.1f} dB  {name}{mark}")
+
+
+def render(lines: list[Line], path: str, seconds: float) -> None:
+    mix = array.array("f", [0]) * int(seconds * RATE)
+    for s, samples, _ in lines:
+        at, volume, speed = int(start(s) / S * RATE), s.get("volume", 1), s.get("speed") or 1
+        for i in range(min(int(len(samples) / speed), len(mix) - at)):
+            mix[at + i] += samples[int(i * speed)] * volume
+    with wave.open(path, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(RATE)
+        w.writeframes(array.array("h", [int(max(-32000, min(32000, v))) for v in mix]).tobytes())
+    print("wrote", path)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("draft")
+    ap.add_argument("--from", dest="first", type=float, default=0)
+    ap.add_argument("--to", dest="last", type=float, default=1e9)
+    ap.add_argument("--wav")
+    ap.add_argument("--raw")
+    o = ap.parse_args()
+    if o.raw:
+        print_speech_spans(samples_of(o.draft, o.raw))
+        return
+    draft, _ = load(o.draft)
+    idx = index(draft)
+    audio = sorted(segments(draft, "audio"), key=start)
+    of_type = {
+        kind: [s for s in audio if idx[s["material_id"]].material.get("type") == kind] for kind in ("record", "music")
+    }
+    recorded = [s for s in of_type["record"] if o.first <= start(s) / S < o.last]
+    if not recorded:
+        sys.exit("no recorded VO in that range")
+    lines = [measure(o.draft, idx, s) for s in recorded]
+    print_lines(lines)
+    print_music(idx, [s for s in of_type["music"] if start(s) / S < o.last and end(s) / S > o.first])
+    if o.wav:
+        render(lines, o.wav, min(o.last, end(recorded[-1]) / S) + 0.5)
+
+
+if __name__ == "__main__":
+    main()

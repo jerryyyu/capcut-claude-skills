@@ -1,18 +1,23 @@
-import json,sys,copy,uuid,os,time
-APPLY='--apply' in sys.argv
-B=os.path.expanduser('~/Movies/CapCut/User Data/Projects/com.lveditor.draft')
-def path(n):
-    mid=json.load(open(f'{B}/{n}/Timelines/project.json'))['main_timeline_id']
-    return f'{B}/{n}/Timelines/{mid}/draft_info.json', mid
-def U(): return str(uuid.uuid4()).upper()
-tp,_=path('1001'); T=json.load(open(tp))
-tm={m['id']:m for m in T['materials']['texts']}
-tseg=[s for s in T['tracks'][5]['segments']][0]; tmat=tm[tseg['material_id']]
-tanim=[a for a in T['materials']['material_animations'] if a['id']==tseg['extra_material_refs'][0]][0]
+"""alt_subs.py "<draft>" ["<draft>" ...] [--apply] — 2-word TikTok subtitles from CapCut's auto-captions.
+Fix mishearings per draft in FIX and restyle that draft's other text in LAYOUT."""
+
+from __future__ import annotations
+
+import sys
+from typing import NamedTuple, Optional
+
+from draftlib import (
+    Draft, Index, Track, add_segment, clone, end, index, is_subtitle, load, refs_of, save, segments, set_size,
+    set_text, start, text_of, tracks,
+)  # fmt: skip
+
+LEAD_IN = 200_000  # no subtitle in the first 0.2 s
+SHORTEST = 150_000
+SUB_Y = -800 / 1920  # CapCut UI Y -800 (stored = UI px / canvas height 1920)
+
+# fmt: off
 # token-sequence fixes (lowercase tuple -> replacement)
-LEAD_IN=200000  # no subtitle in the first 0.2 s (the creator's preference)
-SUB_Y=-800/1920  # CapCut UI Y -800 (stored = UI px / canvas height 1920)
-FIX={
+FIX: dict[str, dict[tuple[str, ...], str]] = {
  '1218':{('huachinango','tigre'):'leche de tigre',('queen',):'clean',('comfy',):'confit',('baked',):'big',('roe',):'roe',('berry',):'berry',('dulce',):'dulce'},
  '1218 (2)':{('tijuana',):'Tijuanita',('michoacan',):'Michoacán'},
  '1218 (7)':{('aeromexico',):'Aeroméxico',('skyteam',):'SkyTeam',('tang',):'tang'},
@@ -70,14 +75,21 @@ FIX={
  '0802 (1)':{('automix',):'Atomix',('shigay',):'sikhye',('sori',):'saury',('nurik',):'nuruk',('gras',):'gras'},
  '1030 (1)':{('hibiscus',):'highball',('john',):'jeon',('x','o','sauce'):'XO sauce',('x o','sauce'):'XO sauce',('mayo',):'mayo'},
 }
-# non-subtitle restyle: (match text, size, y or None)
-LAYOUT={
+Restyle = tuple[str, int, Optional[float]]  # match text, size, y
+
+
+def _size_13(*texts: str) -> list[Restyle]:
+    return [(text, 13, None) for text in texts]
+
+
+# non-subtitle restyle
+LAYOUT: dict[str, list[Restyle]] = {
  '0426 (1)':[('Layered Herb Bread',13,None),('hummus',13,None),('Whipped Ricotta',13,None),('Crispy Cauliflower',13,None),('Khachapuri',13,None),('Chicken kabob',13,None),('Kofta kabob',13,None),('Dubai Chocolate\nCheesecake',13,None),('Vegan Mediterranean',13,None),('Fire Roasted\nEggplant',13,None),('Merguez kabob',13,None),('🌟\nRecommend',13,None),('Chelsea NYC',13,None)],
  '1001 (3)':[('hotboi slice',13,None),('pepperoni',13,None),('🌟\nRecommend',13,None),('Pizza',13,0.192),('Lower East Side NYC',13,-0.193)],
  '1001 (8)':[('Korean',13,0.192),('Koreatown NYC',13,-0.193)],
  '1001 (12)':[('Long Island City NYC',13,-0.193)],
  '1030':[('Greenpoint NYC',13,-0.193),('Kabocha matcha latte',13,None),('Miso + cherry\nmatcha latte',13,None),('🌟\nRecommend',13,None)],
- '1001 (10)':[('Yakiniku',13,0.192),('Midtown NYC',13,-0.193)]+[(x,13,None) for x in ['a5 wagyu\nsirloin sushi','steak tartare','kimchi','sirloin','filet','beef tongue','lobster & scallop','rib finger','skirt','a5 wagyu\nshort rib','cold noodle soup','almond pudding','🌟🌟\nHighly Recommend']],
+ '1001 (10)':[('Yakiniku',13,0.192),('Midtown NYC',13,-0.193),*_size_13('a5 wagyu\nsirloin sushi','steak tartare','kimchi','sirloin','filet','beef tongue','lobster & scallop','rib finger','skirt','a5 wagyu\nshort rib','cold noodle soup','almond pudding','🌟🌟\nHighly Recommend')],
  '0702 (2)':[('chorizo nachos',13,None),('quesabirria',13,None),('🌟\nRecommend',13,None)],
  '1030 (2)':[('West Village NYC',13,None),('Carne asada\nburrito',13,None),('Bean & cheese\nburrito',13,None),('🌟\nRecommend',13,None)],
  '1030 (3)':[],
@@ -85,78 +97,112 @@ LAYOUT={
  '1030 (1)':[('NoMad NYC',13,-0.193),('DIY highball set',13,None),('Perilla oil noodles',13,None),('Crispy potato jeon',13,None),('Stuffed pepper\ntempura',13,None),('Fish dumplings\nin green curry',13,None),('🌟\nRecommend',13,None)],
  '1001 (4)':[('fried onion burger',13,None),('arnold palmer',13,None),('🌟\nRecommend',13,None),('SoHo NYC',13,-0.193)],
 }
-def u16(s): return len(s.encode('utf-16-le'))//2
-def run(n):
-    p,mid=path(n); D=json.load(open(p))
-    global VEND
-    VEND=max(s['target_timerange']['start']+s['target_timerange']['duration'] for t in D['tracks'] if t['type']=='video' for s in t['segments'])
-    mats={m['id']:m for m in D['materials']['texts']}
-    ti=[i for i,t in enumerate(D['tracks']) if t['type']=='text' and t['segments'] and mats[t['segments'][0]['material_id']].get('type')=='subtitle'][0]
-    tr=D['tracks'][ti]
-    words=[]
-    for si,s in enumerate(tr['segments']):
-        w=mats[s['material_id']]['words']; st=s['target_timerange']['start']
-        for tx,a,b in zip(w['text'],w['start_time'],w['end_time']):
-            if tx.strip(): words.append([tx.strip(),st+a*1000,st+b*1000,si])
-    # fixes
-    fx=FIX.get(n,{}); out=[];i=0
-    while i<len(words):
-        for k,v in sorted(fx.items(),key=lambda kv:-len(kv[0])):
-            L=len(k)
-            if tuple(x[0].lower() for x in words[i:i+L])==k:
-                out.append([v,words[i][1],words[i+L-1][2],words[i][3]]); i+=L; break
+# fmt: on
+
+
+class Word(NamedTuple):
+    text: str
+    start: int
+    end: int
+    caption: int  # which auto-caption it came from
+
+
+def spoken_words(idx: Index, track: Track) -> list[Word]:
+    words: list[Word] = []
+    for i, s in enumerate(track["segments"]):
+        w = idx[s["material_id"]].material["words"]
+        timed = zip(w["text"], w["start_time"], w["end_time"])
+        words += [Word(t.strip(), start(s) + a * 1000, start(s) + b * 1000, i) for t, a, b in timed if t.strip()]
+    return words
+
+
+def fix_mishearings(words: list[Word], fixes: dict[tuple[str, ...], str]) -> list[Word]:
+    longest_first = sorted(fixes.items(), key=lambda fix: -len(fix[0]))
+    out: list[Word] = []
+    while words:
+        heard = [w.text.lower() for w in words]
+        size, text = next(((len(k), v) for k, v in longest_first if tuple(heard[: len(k)]) == k), (1, words[0].text))
+        out.append(Word(text, words[0].start, words[size - 1].end, words[0].caption))
+        words = words[size:]
+    return out
+
+
+def pair_up(words: list[Word]) -> list[Word]:
+    """Join neighbours from one auto-caption that make at most two words with no pause between."""
+    out: list[Word] = []
+    joinable = False
+    for w in words:
+        if (
+            joinable
+            and len(out[-1].text.split()) + len(w.text.split()) <= 2
+            and w.start - out[-1].end <= 250_000
+            and w.caption == out[-1].caption
+        ):
+            out[-1] = Word(f"{out[-1].text} {w.text}", out[-1].start, w.end, w.caption)
+            joinable = False
         else:
-            out.append(words[i]); i+=1
-    words=out
-    chunks=[];i=0
-    while i<len(words):
-        c=[words[i]]
-        if i+1<len(words):
-            a,b=words[i],words[i+1]
-            if len(a[0].split())+len(b[0].split())<=2 and b[1]-a[2]<=250000 and a[3]==b[3]: c.append(b)
-        chunks.append(c); i+=len(c)
-    res=[]
-    for k,c in enumerate(chunks):
-        st=c[0][1]; end=c[-1][2]+600000
-        if k+1<len(chunks): end=min(end,chunks[k+1][0][1])
-        end=max(end,st+150000)
-        if k+1==len(chunks): end=VEND  # last caption runs to the end of the last clip
-        if st<LEAD_IN: st=LEAD_IN
-        if end-st<150000: end=st+150000
-        res.append((' '.join(x[0] for x in c),int(st),int(end-st)))
-    print('==',n,len(res),'chunks:',' | '.join(r[0] for r in res))
-    if not APPLY: return
-    if os.system('pgrep -x CapCut >/dev/null')==0: sys.exit('CapCut is running - not writing '+n)
-    old=tr['segments']; tri=old[0].get('track_render_index',ti)
-    oldmat={s['material_id'] for s in old}; oldref={r for s in old for r in s['extra_material_refs']}
-    D['materials']['texts']=[m for m in D['materials']['texts'] if m['id'] not in oldmat]
-    D['materials']['material_animations']=[a for a in D['materials']['material_animations'] if a['id'] not in oldref]
-    segs=[]
-    for txt,st,du in res:
-        m=copy.deepcopy(tmat); m['id']=U()
-        c=json.loads(m['content']); c['text']=txt; c['styles'][0]['range']=[0,u16(txt)]
-        m['content']=json.dumps(c,ensure_ascii=False,separators=(',',':'))
-        a=copy.deepcopy(tanim); a['id']=U()
-        s=copy.deepcopy(tseg); s['id']=U(); s['material_id']=m['id']; s['extra_material_refs']=[a['id']]
-        s['target_timerange']={'start':st,'duration':du}; s['track_render_index']=tri; s['clip']['transform']['y']=SUB_Y
-        D['materials']['texts'].append(m); D['materials']['material_animations'].append(a); segs.append(s)
-    tr['segments']=segs; tr['flag']=0
-    mats={m['id']:m for m in D['materials']['texts']}
-    for t in D['tracks']:
-        if t['type']!='text': continue
-        for s in t['segments']:
-            m=mats[s['material_id']]; c=json.loads(m['content'])
-            for txt,sz,y in LAYOUT.get(n,[]):
-                if c['text']==txt:
-                    m['font_size']=float(sz)
-                    for x in c['styles']: x['size']=sz
-                    m['content']=json.dumps(c,ensure_ascii=False,separators=(',',':'))
-                    if y is not None: s['clip']['transform']['y']=y
-    raw=json.dumps(D,ensure_ascii=False,separators=(',',':'))
-    d=f'{B}/{n}'
-    for f in [f'{d}/draft_info.json',f'{d}/draft_info.json.bak',f'{d}/template-2.tmp',p,p+'.bak',os.path.dirname(p)+'/template-2.tmp']:
-        if os.path.exists(f) or f.endswith('draft_info.json'): open(f,'w').write(raw)
-    mp=f'{d}/draft_meta_info.json'; M=json.load(open(mp)); M['tm_draft_modified']=int(time.time()*1e6)
-    open(mp,'w').write(json.dumps(M,ensure_ascii=False,separators=(',',':')))
-    print('   written')
-for n in [a for a in sys.argv[1:] if not a.startswith('--')]: run(n)
+            out.append(w)
+            joinable = True
+    return out
+
+
+def on_screen(chunks: list[Word], video_end: int) -> list[Word]:
+    """Hold each chunk 0.6 s or until the next one; the last runs to the end of the last clip."""
+    ends = [min(c.end + 600_000, following.start) for c, following in zip(chunks, chunks[1:])] + [video_end]
+    out: list[Word] = []
+    for c, until in zip(chunks, ends):
+        at = max(c.start, LEAD_IN)
+        out.append(Word(c.text, at, max(until, at + SHORTEST), c.caption))
+    return out
+
+
+def replace_subtitles(draft: Draft, track: Track, chunks: list[Word]) -> None:
+    donor, _ = load("1001")
+    template = donor["tracks"][5]["segments"][0]
+    template["extra_material_refs"] = template["extra_material_refs"][:1]  # its text animation
+    donor_idx = index(donor)
+    old = track["segments"]
+    layer = old[0].get("track_render_index", draft["tracks"].index(track))
+    unused = {s["material_id"] for s in old} | {r for s in old for r in refs_of(s)}
+    for category in ("texts", "material_animations"):
+        draft["materials"][category] = [m for m in draft["materials"][category] if m["id"] not in unused]
+    track["segments"] = []
+    track["flag"] = 0
+    for chunk in chunks:
+        seg, material = clone(template, donor_idx, draft)
+        set_text(material, chunk.text)
+        seg["target_timerange"] = {"start": chunk.start, "duration": chunk.end - chunk.start}
+        seg["track_render_index"] = layer
+        seg["clip"]["transform"]["y"] = SUB_Y
+        add_segment(track, seg)
+
+
+def restyle(draft: Draft, layout: list[Restyle]) -> None:
+    idx = index(draft)
+    by_text = {text: (size, y) for text, size, y in layout}
+    for s in segments(draft, "text"):
+        size, y = by_text.get(text_of(idx, s) or "", (None, None))
+        if size is not None:
+            set_size(idx[s["material_id"]].material, size)
+        if y is not None:
+            s["clip"]["transform"]["y"] = y
+
+
+def run(name: str, *, apply: bool) -> None:
+    draft, _ = load(name)
+    idx = index(draft)
+    track = next(t for t in tracks(draft, "text") if t["segments"] and is_subtitle(idx, t["segments"][0]))
+    words = fix_mishearings(spoken_words(idx, track), FIX.get(name, {}))
+    chunks = on_screen(pair_up(words), max(map(end, segments(draft, "video"))))
+    print("==", name, len(chunks), "chunks:", " | ".join(c.text for c in chunks))
+    if apply:
+        replace_subtitles(draft, track, chunks)
+        restyle(draft, LAYOUT.get(name, []))
+        save(name, draft)
+        print("   written")
+
+
+if __name__ == "__main__":
+    for arg in sys.argv[1:]:
+        if not arg.startswith("--"):
+            run(arg, apply="--apply" in sys.argv)

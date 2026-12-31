@@ -1,80 +1,108 @@
-# lfv_to_sfv.py job.json [--apply] — build a NEW vertical SFV draft from a stop in a recorded LFV:
-# the LFV's own recorded VO lines for that stop + the vertical clips shot there, then the standard SFV pass
-# (trim to per-clip durations, mute, grade, title stack, labels, optional rating) and copy the VO .aac files in.
-#
-# job.json:
-# { "lfv": "1024",                       LFV draft holding the recorded VO (1.2x)
-#   "donor": "1018 (5)",                 any vertical SFV draft to duplicate (canvas/settings)
-#   "draft": "1214",                     NEW draft name (must not exist)
-#   "pieces": [[327.0, 347.17]],         LFV timeline seconds of the VO to use, in order (gaps are closed up)
-#   "clips": ["DJI_20261003112936_0087_D.MP4", …],   vertical clips in the order they should play
-#   "folder": "~/Documents/DJI/2026-10", optional; default from the first clip's date
-#   "durs": [2.0, …],                    seconds per clip; should sum to the VO length (script warns if not)
-#   "starts": [0.4, …],                  optional in-point per clip (default 0)
-#   "title": "Ugly\nBakery", "above": "Cream Bread", "under": "Mangwon Seoul",
-#   "labels": [[6, "peach cream bread"]], "stars": null }
-import sys, os, json, copy, subprocess
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.expanduser('~/.claude/skills/capcut-edit/queue/plans'))
-from draftlib import *
-from mp4info import info
-J = json.load(open(sys.argv[1])); APPLY = '--apply' in sys.argv; S = 1_000_000
-HERE = os.path.dirname(os.path.abspath(__file__))
-DST, SRC = J['draft'], J['donor']
-if os.path.exists(f'{ROOT}/{DST}'): sys.exit(f'{DST} already exists — pick a new name')
-c0 = J['clips'][0]
-folder = os.path.expanduser(J.get('folder') or f'~/Documents/DJI/{c0[4:8]}-{c0[8:10]}')
-paths = [f'{folder}/{c}' for c in J['clips']]
-for p in paths: assert os.path.exists(p), p
-import tractor_recut as T1
-if APPLY:
-    if capcut_running(): sys.exit('CapCut running')
-    T1.duplicate(SRC, DST); X, _ = load(DST)
-else: X, _ = load(SRC)
-vt = next(t for t in X['tracks'] if t['type'] == 'video'); seg0 = vt['segments'][0]
-XB = {m['id']: (c, m) for c, L in X['materials'].items() if isinstance(L, list) for m in L if isinstance(m, dict) and 'id' in m}
-mat0 = XB[seg0['material_id']][1]; segs = []; t = 0
-for p in paths:
-    d, (w, h) = info(p); us = int(d * S)
-    if w > h: print('WARNING horizontal clip in an SFV:', os.path.basename(p))
-    m = copy.deepcopy(mat0); m.update(id=U(), path=p, material_name=os.path.basename(p), duration=us, width=w, height=h, local_material_id='')
-    X['materials']['videos'].append(m)
-    s = copy.deepcopy(seg0); s['id'] = U(); s['material_id'] = m['id']; refs = []
-    for r in seg0.get('extra_material_refs', []):
-        c, x = XB[r]; x = copy.deepcopy(x); x['id'] = U(); X['materials'][c].append(x); refs.append(x['id'])
-    s['extra_material_refs'] = refs; s['source_timerange'] = {'start': 0, 'duration': us}; s['target_timerange'] = {'start': t, 'duration': us}
-    t += us; segs.append(s)
-vt['segments'] = segs; X['tracks'] = [vt]
-# VO pieces from the LFV
-G, _ = load(J['lfv']); GB = {m['id']: (c, m) for c, L in G['materials'].items() if isinstance(L, list) for m in L if isinstance(m, dict) and 'id' in m}
-A = {m['id']: m for m in G['materials']['audios']}; ntr = None; T0 = 0
-for a_s, b_s in J['pieces']:
-    hit = [(tr, s) for tr in G['tracks'] if tr['type'] == 'audio' for s in tr['segments']
-           if A[s['material_id']].get('type') == 'record' and s['target_timerange']['start'] < b_s * S
-           and s['target_timerange']['start'] + s['target_timerange']['duration'] > a_s * S]
-    if not hit: sys.exit(f'no recorded VO between {a_s} and {b_s}s in {J["lfv"]}')
-    for at, vs in sorted(hit, key=lambda h: h[1]['target_timerange']['start']):
-        sp = vs.get('speed', 1.0); a0 = vs['target_timerange']['start']
-        a = max(int(a_s * S), a0); b = min(int(b_s * S), a0 + vs['target_timerange']['duration'])
-        if ntr is None: ntr = copy.deepcopy(at); ntr['id'] = U(); ntr['segments'] = []
-        s2 = copy.deepcopy(vs); s2['id'] = U()
-        c, m = GB[vs['material_id']]; m = copy.deepcopy(m); m['id'] = U(); X['materials'].setdefault(c, []).append(m); s2['material_id'] = m['id']
-        refs = []
-        for r in vs.get('extra_material_refs', []):
-            c, x = GB[r]; x = copy.deepcopy(x); x['id'] = U(); X['materials'].setdefault(c, []).append(x); refs.append(x['id'])
-        s2['extra_material_refs'] = refs
-        s2['source_timerange'] = {'start': vs['source_timerange']['start'] + int((a - a0) * sp), 'duration': int((b - a) * sp)}
-        s2['target_timerange'] = {'start': T0, 'duration': b - a}; T0 += b - a
-        ntr['segments'].append(s2)
-if ntr: X["tracks"].append(ntr)   # no pieces = clips-only draft (VO recorded later)
-X["duration"] = t
-assert refs_ok(X)
-tot = sum(J['durs'])
-print(f'{DST}: {len(segs)} clips, VO {T0 / S:.1f}s, durs sum {tot:.1f}s' + ('' if abs(tot - T0 / S) < 0.4 else '  ← adjust durs to match the VO'))
-if APPLY:
-    save(DST, X, t); print('built')
-    job = {k: J[k] for k in ('title', 'under', 'labels', 'stars', 'durs', 'starts') if k in J}; job['draft'] = DST
-    if J.get('above'): job['above'] = J['above']
-    jf = f'{HERE}/../queue/plans/jobs_{DST.replace(" ", "_")}.json'; json.dump([job], open(jf, 'w'), ensure_ascii=False)
-    subprocess.run([sys.executable, f'{HERE}/sfv_pass.py', jf, '--apply'], check=True)
-    subprocess.run([sys.executable, f'{HERE}/fix_vo_files.py', DST, '--apply'], check=True)
+"""lfv_to_sfv.py job.json [--apply] — build a NEW vertical SFV draft from a stop in a recorded LFV:
+the LFV's own recorded VO lines for that stop + the vertical clips shot there, then the standard SFV pass
+(trim to per-clip durations, mute, grade, title stack, labels, optional rating) and copy the VO .aac files in.
+
+job.json:
+{ "lfv": "1024",                       LFV draft holding the recorded VO (1.2x)
+  "donor": "1018 (5)",                 any vertical SFV draft to duplicate (canvas/settings)
+  "draft": "1214",                     NEW draft name (must not exist)
+  "pieces": [[327.0, 347.17]],         LFV timeline seconds of the VO to use, in order (gaps are closed up)
+  "clips": ["DJI_20261003112936_0087_D.MP4", …],   vertical clips in the order they should play
+  "folder": "~/Documents/DJI/2026-10", optional; default from the first clip's date
+  "durs": [2.0, …],                    seconds per clip; should sum to the VO length (script warns if not)
+  "starts": [0.4, …],                  optional in-point per clip (default 0)
+  "title": "Ugly\\nBakery", "above": "Cream Bread", "under": "Mangwon Seoul",
+  "labels": [[6, "peach cream bread"]], "stars": null }"""
+
+from __future__ import annotations
+
+import os
+import sys
+
+import fix_vo_files
+import sfv_pass
+from draftlib import (
+    ROOT, S, Draft, Segment, add_footage, clone, dji_folder, duplicate, end, index, load, new_id, probe, read_json,
+    refs_ok, save, start, tracks,
+)  # fmt: skip
+
+
+class Job(sfv_pass.Job):
+    lfv: str
+    donor: str
+    pieces: list[tuple[float, float]]
+    clips: list[str]
+
+
+def add_clips(draft: Draft, paths: list[str]) -> None:
+    idx = index(draft)
+    video = next(tracks(draft, "video"))
+    template = video["segments"][0]
+    video["segments"] = []
+    draft["tracks"] = [video]
+    draft["duration"] = 0
+    for path in paths:
+        footage = probe(path)
+        if footage.width > footage.height:
+            print("WARNING horizontal clip in an SFV:", os.path.basename(path))
+        video["segments"].append(add_footage(draft, idx, template, footage, draft["duration"]))
+        draft["duration"] += footage.duration
+
+
+def add_voiceover(draft: Draft, lfv_name: str, pieces: list[tuple[float, float]]) -> int:
+    """Copy the recorded lines inside each piece, closed up from 0. Returns their total length."""
+    lfv, _ = load(lfv_name)
+    idx = index(lfv)
+    recorded = [
+        (t, s) for t in tracks(lfv, "audio") for s in t["segments"]
+        if idx[s["material_id"]].material.get("type") == "record"
+    ]  # fmt: skip
+    lines: list[Segment] = []
+    at = 0
+    for first, last in pieces:
+        hits = [(t, s) for t, s in recorded if start(s) < last * S and end(s) > first * S]
+        if not hits:
+            sys.exit(f"no recorded VO between {first} and {last}s in {lfv_name}")
+        if not lines:
+            track = min(hits, key=lambda hit: start(hit[1]))[0]
+            draft["tracks"].append({**track, "id": new_id(), "segments": lines})
+        for line in sorted((s for _, s in hits), key=start):
+            begin, until = max(int(first * S), start(line)), min(int(last * S), end(line))
+            speed = line.get("speed", 1.0)
+            new, _ = clone(line, idx, draft)
+            new["source_timerange"] = {
+                "start": line["source_timerange"]["start"] + int((begin - start(line)) * speed),
+                "duration": int((until - begin) * speed),
+            }
+            new["target_timerange"] = {"start": at, "duration": until - begin}
+            at += until - begin
+            lines.append(new)
+    return at
+
+
+def main(job: Job, *, apply: bool) -> None:
+    name = job["draft"]
+    if os.path.exists(f"{ROOT}/{name}"):
+        sys.exit(f"{name} already exists — pick a new name")
+    folder = os.path.expanduser(job.get("folder") or dji_folder(job["clips"][0]))
+    paths = [f"{folder}/{c}" for c in job["clips"]]
+    missing = [p for p in paths if not os.path.exists(p)]
+    assert not missing, missing
+    if apply:
+        duplicate(job["donor"], name)
+    draft, _ = load(name if apply else job["donor"])
+    add_clips(draft, paths)
+    voice = add_voiceover(draft, job["lfv"], job["pieces"])
+    assert refs_ok(draft)
+    total = sum(job.get("durs", []))
+    hint = "" if abs(total - voice / S) < 0.4 else "  ← adjust durs to match the VO"
+    print(f"{name}: {len(paths)} clips, VO {voice / S:.1f}s, durs sum {total:.1f}s{hint}")
+    if apply:
+        save(name, draft, draft["duration"])
+        print("built")
+        sfv_pass.run(job, apply=True)
+        fix_vo_files.main(name, apply=True)
+
+
+if __name__ == "__main__":
+    main(read_json(sys.argv[1]), apply="--apply" in sys.argv)
