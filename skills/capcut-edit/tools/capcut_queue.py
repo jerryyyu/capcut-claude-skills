@@ -5,7 +5,7 @@
   capcut_queue.py run             # apply now if CapCut is closed (exit 2 if open)
   capcut_queue.py watch [--hours 8]  # wait for CapCut to quit, then run; exits when done
 
-Each job: backs up its drafts once (.<name>.backup-preedit), re-checks CapCut right
+Each job: backs up its drafts once (~/Movies/CapCut Backups), re-checks CapCut right
 before running, runs its command from this tools dir, and lands in queue/done/ with
 its output. If CapCut reopens mid-batch, the remaining jobs stay pending.
 Run `watch` with run_in_background so Claude is notified when the batch finishes."""
@@ -62,9 +62,10 @@ def show() -> None:
 
 def run_job(path: str) -> None:
     job: Job = read_json(path)
-    for draft in job["drafts"]:
+    for draft in filter(None, job["drafts"]):
         backup(draft)
-    r = subprocess.run(job["cmd"], cwd=TOOLS, capture_output=True, text=True, check=False)
+    env = {**os.environ, "PYTHONPATH": TOOLS}
+    r = subprocess.run(job["cmd"], cwd=TOOLS, capture_output=True, text=True, check=False, env=env)
     out = (r.stdout + r.stderr)[-4000:]
     write(f"{DONE}/{os.path.basename(path)}", {**job, "rc": r.returncode, "out": out, "ran": time.ctime()})
     os.remove(path)

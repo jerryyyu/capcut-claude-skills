@@ -1,5 +1,5 @@
-# cdmx_transition_air.py [--apply] - Jerry 2026-12-23: "in between transitions i want a bit more blank space".
-# Rule taken from Jerry's own Jenni's edit: about 1 s of no voice before a scene change and 0.7 s after it.
+# cdmx_transition_air.py [--apply] - the creator 2026-12-23: "in between transitions i want a bit more blank space".
+# Rule taken from the creator's own Jenni's edit: about 1 s of no voice before a scene change and 0.7 s after it.
 # Only adds what is missing, measured live, so hand edits stay and a second run does nothing. Lines inside a scene keep
 # their spacing. Intro: clips get longer (spare footage first, slowed only if none is left) and everything later ripples.
 # Later stops: only the first line under a new title is delayed (next line nudged if that leaves under 0.5 s).
@@ -16,7 +16,7 @@ vt = next(t for t in X['tracks'] if t['type'] == 'video')
 vo = lambda: sorted((s for t in X['tracks'] if t['type'] == 'audio' for s in t['segments'] if mat(s).get('type') == 'record'), key=st)
 def clip(k):
     r = [s for s in vt['segments'] if st(s) >= 13.5 * S and k in fn(s) and st(s) < 110 * S]
-    if len(r) != 1: sys.exit(f'clip {k}: found {len(r)}, Jerry changed the intro, stop')
+    if len(r) != 1: sys.exit(f'clip {k}: found {len(r)}, the creator changed the intro, stop')
     return r[0]
 def extend(k, d):
     if d <= 0: return
@@ -71,5 +71,5 @@ for t in X['tracks']:
 assert refs_ok(X); print(f"length {L0/S:.2f} -> {X['duration']/S:.2f}s")
 if APPLY:
     if capcut_running(): sys.exit('CapCut running')
-    shutil.copytree(f'{ROOT}/{N}', f"{ROOT}/.{N}.snapshot-{time.strftime('%m%d-%H%M%S')}", symlinks=True, ignore=shutil.ignore_patterns('assets'))
+    shutil.copytree(f'{ROOT}/{N}', f"{BACKUPS}/{N}.snapshot-{time.strftime('%m%d-%H%M%S')}", symlinks=True, ignore=shutil.ignore_patterns('assets'))
     save(N, X, X['duration']); print('saved')

@@ -90,7 +90,7 @@ def motion(shake: str, path: str, first: float, last: float) -> list[float]:
 
 
 def clips_to_scan(name: str) -> list[Used]:
-    """Every video clip of 0.8 s or more; not photos or rendered cards."""
+    """Every video clip of 0.2 s or more; not photos or rendered cards."""
     draft, _ = load(name)
     idx: Index = index(draft)
 
@@ -108,11 +108,14 @@ def clips_to_scan(name: str) -> list[Used]:
         }
 
     clips = [used(s) for s in segments(draft, "video") if idx[s["material_id"]].material.get("type") == "video"]
-    return [c for c in clips if f"/{name}/assets/" not in c["path"] and c["src"][1] - c["src"][0] >= 0.8]
+    return [c for c in clips if f"/{name}/assets/" not in c["path"] and c["src"][1] - c["src"][0] >= 0.2]
 
 
 def scan(clip: Used) -> Scan:
     first, last = clip["src"]
+    if last - first < 0.8:  # sizzle cuts: too short for a steady middle, so judge the whole clip
+        moved = motion(tool("shake"), clip["path"], first, last)
+        return {**clip, "head": max(moved), "mid": 0, "tail": 0} if moved else {**clip, "bad": 1}
     middle, edge = (first + last) / 2, min(EDGE, (last - first) / 3)
     windows = [(first, first + edge), (middle - 0.3, middle + 0.3), (last - edge, last)]
     head, mid, tail = (motion(tool("shake"), clip["path"], a, b) for a, b in windows)

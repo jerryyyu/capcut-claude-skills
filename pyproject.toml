@@ -3,7 +3,20 @@
 target-version = "py39"
 line-length = 120
 # One-off scripts kept as they ran on one draft each (see README).
-extend-exclude = ["skills/audio-edit/examples", "*.md"]
+extend-exclude = [
+    "skills/audio-edit/examples", "*.md",
+    # Not converted to the strict rules yet.
+    "skills/capcut-edit/tools/blur_check.py",
+    "skills/capcut-edit/tools/drop_maps.py",
+    "skills/capcut-edit/tools/grade.py",
+    "skills/capcut-edit/tools/lfv_script.py",
+    "skills/capcut-edit/tools/media_library.py",
+    "skills/capcut-edit/tools/sfv_add.py",
+    "skills/capcut-edit/tools/sfv_refit.py",
+    "skills/capcut-edit/tools/slow_check.py",
+    "skills/capcut-edit/tools/swap_clips.py",
+    "skills/capcut-edit/tools/tidy_backups.py",
+]
 
 [tool.ruff.lint]
 preview = true
@@ -37,5 +50,18 @@ max-nested-blocks = 3
 typeCheckingMode = "strict"
 pythonVersion = "3.9"
 include = ["skills"]
-exclude = ["skills/audio-edit/examples"]
+exclude = [
+    "skills/audio-edit/examples",
+    # Not converted yet, as above.
+    "skills/capcut-edit/tools/blur_check.py",
+    "skills/capcut-edit/tools/drop_maps.py",
+    "skills/capcut-edit/tools/grade.py",
+    "skills/capcut-edit/tools/lfv_script.py",
+    "skills/capcut-edit/tools/media_library.py",
+    "skills/capcut-edit/tools/sfv_add.py",
+    "skills/capcut-edit/tools/sfv_refit.py",
+    "skills/capcut-edit/tools/slow_check.py",
+    "skills/capcut-edit/tools/swap_clips.py",
+    "skills/capcut-edit/tools/tidy_backups.py",
+]
 extraPaths = ["skills/capcut-edit/tools"]

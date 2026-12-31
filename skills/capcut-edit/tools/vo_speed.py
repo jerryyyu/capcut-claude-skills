@@ -22,8 +22,8 @@ from collections import Counter
 from typing import NamedTuple
 
 from draftlib import (
-    ROOT, S, Draft, Index, Material, Segment, Track, clone, end, index, load, near, read_json, refs_of, refs_ok,
-    require_closed, save, segments, start, tracks,
+    BACKUPS, ROOT, S, Draft, Index, Material, Segment, Track, clone, end, index, load, near, read_json, refs_of,
+    refs_ok, require_closed, save, segments, start, tracks,
 )  # fmt: skip
 
 FRAME = S / 30
@@ -109,7 +109,7 @@ class Edit:
 
 
 def require_unedited(name: str, expected: str) -> None:
-    """Stop if the live draft no longer matches expected (Jerry edited it)."""
+    """Stop if the live draft no longer matches expected (the creator edited it)."""
 
     def signature(draft: Draft) -> list[tuple[str, tuple[float, float, float]]]:
         idx = index(draft)
@@ -437,7 +437,7 @@ def main() -> None:
     fit_picture(edit, o.drift)
     check(edit, lines, old_pauses)
     if o.apply:
-        snapshot = f"{ROOT}/.{o.draft}.snapshot-{time.strftime('%m%d-%H%M%S')}"
+        snapshot = f"{BACKUPS}/{o.draft}.snapshot-{time.strftime('%m%d-%H%M%S')}"
         shutil.copytree(f"{ROOT}/{o.draft}", snapshot, symlinks=True, ignore=shutil.ignore_patterns("assets"))
         save(o.draft, edit.draft, edit.draft["duration"])
         print("saved")

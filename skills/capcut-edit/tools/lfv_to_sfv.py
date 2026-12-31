@@ -10,6 +10,7 @@ job.json:
   "clips": ["DJI_20261003112936_0087_D.MP4", …],   vertical clips in the order they should play
   "folder": "~/Documents/DJI/2026-10", optional; default from the first clip's date
   "durs": [2.0, …],                    seconds per clip; should sum to the VO length (script warns if not)
+  "starts": [0.4, …],                  optional in-point per clip (default 0)
   "title": "Ugly\\nBakery", "above": "Cream Bread", "under": "Mangwon Seoul",
   "labels": [[6, "peach cream bread"]], "stars": null }"""
 

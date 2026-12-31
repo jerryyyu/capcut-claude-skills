@@ -6,6 +6,7 @@ jobs.json = [{"draft": "1102 (5)", "title": "Huong\\nXuan", "above": "Vietnamese
               "under": "Jackson Heights NYC", "labels": [[4, "iced coffee"], [8, "spring rolls"]],
               "stars": 2}]          # labels = [clip index, text]; stars null/0 = no rating
 Optional per job: "tsize" (override 35/45), "clip": seconds (default 1.5), "durs": per-clip seconds (overrides clip),
+"starts": per-clip in-points in seconds (default 0),
 "keep": true = leave clip cuts exactly as they are (only mute, grade and add text).
 Labels start at the dish's FIRST appearance and run until the next label (or the rating)."""
 
@@ -43,6 +44,7 @@ class Job(Required, total=False):
     tsize: int
     clip: float
     durs: list[float]
+    starts: list[float]
     keep: bool
     folder: str  # lfv_to_sfv.py only
 
@@ -52,13 +54,15 @@ def trim(job: Job, draft: Draft) -> list[Segment]:
     idx = index(draft)
     default = job.get("clip", 1.5)
     lengths = job.get("durs") or [default] * len(clips)
+    starts = job.get("starts") or [0] * len(clips)
     at = 0
     for i, clip in enumerate(clips):
         clip["volume"] = 0.0
         if not job.get("keep"):
-            footage = idx[clip["material_id"]].material.get("duration") or int(default * S)
-            length = min(int(lengths[i] * S), footage)
-            clip["source_timerange"] = {"start": 0, "duration": length}
+            begin = int(starts[i] * S)
+            footage = idx[clip["material_id"]].material.get("duration") or begin + int(default * S)
+            length = min(int(lengths[i] * S), footage - begin)
+            clip["source_timerange"] = {"start": begin, "duration": length}
             clip["target_timerange"] = {"start": at, "duration": length}
             at += length
     draft["duration"] = end(clips[-1])

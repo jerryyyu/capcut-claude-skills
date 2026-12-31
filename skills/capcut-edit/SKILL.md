@@ -1,6 +1,6 @@
 ---
 name: capcut-edit
-description: Programmatically edit CapCut desktop drafts by modifying draft JSON — trim clip durations, mute video clips, apply Jerry's standard LUT/color-grade adjust layer, add captions (title cards, food labels, star-rating slides) using his saved text presets, restack timelines, batch-edit segments without opening the editor. Standard opening pass on a fresh draft is trim → mute → grade. Use when the user wants to change clip durations, apply uniform trims, mute source audio, add the color grade/adjustment layer, label clips or dishes with captions, or make other timeline edits to a CapCut project/draft. Verified working on CapCut 9.0.0-beta2 (Mac).
+description: Programmatically edit CapCut desktop drafts by modifying draft JSON — trim clip durations, mute video clips, apply the creator's standard LUT/color-grade adjust layer, add captions (title cards, food labels, star-rating slides) using his saved text presets, restack timelines, batch-edit segments without opening the editor. Standard opening pass on a fresh draft is trim → mute → grade. Use when the user wants to change clip durations, apply uniform trims, mute source audio, add the color grade/adjustment layer, label clips or dishes with captions, or make other timeline edits to a CapCut project/draft. Verified working on CapCut 9.0.0-beta2 (Mac).
 user-invocable: true
 allowed-tools:
   - Read
@@ -25,12 +25,20 @@ All in `~/.claude/skills/capcut-edit/tools/` (set up 2026-11-03):
 | `alt_subs.py "<draft>" [--apply]` | 2-word TikTok subtitles from his auto-captions; per-draft `FIX` (mishearings) and `LAYOUT` (size/y) dicts at the top |
 | `sheet.sh "<draft>" [out.jpg] [cols] [--time] [--from S]` | contact sheet of every clip (label = clip index, or timeline second with `--time`); builds `bin/sheet` from `sheet.swift` on first use |
 | `grab.swift` (`swiftc -O grab.swift -o bin/grab`) | full-resolution (1080×1920) still from a clip — use for reading menus; `qlmanage -s 1920` only gives 540×960 |
+| `slow_check.py`, `blur_check.py` | flag clips slowed under 0.8x / out-of-focus clips; run on every short |
+| `swap_clips.py plan.json [--apply]` | replace the clips in a time window, keep voice/captions/title (plan format in its docstring) |
 | `relink.py "<draft>" --from P --to P [--apply]` | rewrite media path prefixes (local ↔ SSD) in every draft file |
+| `grade.py "<draft>" [--apply]` | house LUT on footage only, skipping rendered maps and cards |
+| `sfv_refit.py spec.json [--apply]`, `sfv_add.py spec.json [--apply]` | fit a short's clips and labels to its recorded voice / add unused clips before the voice is cut |
+| `media_library.py "<draft>" --from A --to B [--apply]` | put every clip in a file-name range into the draft's media panel |
+| `lfv_script.py "<draft>" "<title>" out.md` | save a long video's recorded voiceover as a readable script |
+| `drop_maps.py "<draft>" stop2 stop5 … [--apply]` | remove route-map clips between stops in the same neighborhood and close the gap on every track |
+| `render_html.py file.html "<query>" <sec> out.mp4 [--size 1080,1920]` | render an HTML animation to MP4; `--size 1080,1920` for shorts (ladders, cards) |
 | `capcut_queue.py add/list/run/watch` | **edit queue** — see below |
 
-### Edit queue — one "close CapCut" per batch (Jerry's request, 2026-11-03)
+### Edit queue — one "close CapCut" per batch (the creator's request, 2026-11-03)
 
-Never make Jerry close CapCut once per edit. While he has CapCut open, queue
+Never make the creator close CapCut once per edit. While he has CapCut open, queue
 every write as a job, then start the watcher in the background:
 
 ```
@@ -41,7 +49,7 @@ python3 tools/capcut_queue.py watch      # run with run_in_background; returns w
 The watcher waits until CapCut has quit (+3 s for its final save), backs up each
 job's drafts once, re-checks CapCut before every job, runs them in order, and
 moves each to `queue/done/` with its output. Commands run from `tools/`. Tell
-Jerry "close CapCut whenever you're ready — the queued edits apply
+the creator "close CapCut whenever you're ready — the queued edits apply
 automatically", and report results when the watcher finishes. Jobs left
 pending (CapCut reopened) stay in `queue/pending/`.
 
@@ -75,7 +83,8 @@ pending (CapCut reopened) stay in `queue/pending/`.
    `pgrep -x CapCut` — if running, ask the user to close it (or get consent to
    quit it; CapCut autosaves) and poll until it's gone.
 2. **Back up the draft folder first**, always:
-   `cp -a "<draft>" "<drafts-root>/.<name>.backup-preedit"`
+   `draftlib.backup(name)` or `draftlib.snapshot(name)`, saved in `~/Movies/CapCut Backups/`. Never put copies in the
+   drafts folder: CapCut lists every folder there, hidden ones too, as a draft (`tools/tidy_backups.py` moves strays out).
 3. **User verifies in CapCut before cleanup.** Have them open the draft and
    scrub it. Only then `trash` the backup (never `rm`). If broken, restore by
    replacing the draft folder with the backup.
@@ -146,13 +155,19 @@ alone and only shrink `duration`; clamp `CLIP` to the material's real length if
 a source clip is shorter than the target duration; always restack
 `target_timerange.start` values so there are no gaps or overlaps.
 
-## Recipe: apply Jerry's standard color grade (adjust layer) — verified 2026-08-06
+## Recipe: apply the creator's standard color grade (adjust layer) — verified 2026-08-06
 
-Jerry's house grade is an `adjust` track spanning the whole timeline with the
+The creator's house grade is an `adjust` track spanning the whole timeline with the
 **Bennetts800_Daylight LUT at 0.5 intensity** (used in 40+ drafts; `.cube` at
 `~/Library/Containers/com.lemon.lvoverseas/Data/Movies/CapCut/User Data/
 Resources/Lut/Bennetts800_Daylight/`). To add it to a draft that lacks one,
-clone from any graded donor draft (e.g. `0730`):
+clone from any graded donor draft (e.g. `0730`).
+
+**Never grade animations we rendered** (route maps, day cards, rating cards, closings) — the creator, 2026-12-24. For any draft
+that has them, run `python3 tools/grade.py "<draft>" [--apply]`: it grades the footage only, one adjust segment per
+stretch, and skips everything in the draft's `assets/`. If maps/cards are added after grading, split the grade around them.
+
+By hand, for a draft with no animations:
 
 1. In the donor, take the track with `type == 'adjust'` (deep copy). Its one
    segment references three materials by id: `material_id` → a
@@ -172,9 +187,9 @@ a caption material + text-track segment, swap the `content` string and its
 style `range`), transitions, audio fades. Text materials are JSON-inside-JSON
 in `content` — always clone an existing one, never build from scratch.
 
-## Recipe: mute the main video clips — Jerry's standard
+## Recipe: mute the main video clips — the creator's standard
 
-Jerry mutes source audio on the main video track (voiceover carries the edit).
+The creator mutes source audio on the main video track (voiceover carries the edit).
 Confirmed 2026-08-15: 70 of 92 drafts have every video clip at `volume: 0.0`.
 
 ```python
@@ -192,9 +207,30 @@ pass on a fresh draft: **trim → mute → grade**.
 
 ## Current SFV small-text default — updated 2026-11-01
 
-Jerry explicitly requested **font size 13 instead of 15 for all smaller text in future short-form videos** after approving Pizza 4P’s. Use 13 for location and descriptor lines, food labels, and rating text. This overrides the older size-15 defaults below, including standard-style recipes; big restaurant titles keep their existing 35/45 sizing rule. Set both material.font_size and content.styles[].size to 13. This is a future-edit default; do not change already-approved drafts unless requested. Long-form title typography and voiceover subtitle sizing remain governed by their own styles.
+The creator explicitly requested **font size 13 instead of 15 for all smaller text in future short-form videos**. Use 13 for location and descriptor lines, food labels, and rating text. This overrides the older size-15 defaults below, including standard-style recipes; big restaurant titles keep their existing 35/45 sizing rule. Set both material.font_size and content.styles[].size to 13. This is a future-edit default; do not change already-approved drafts unless requested. Long-form title typography and voiceover subtitle sizing remain governed by their own styles.
 
-## Jerry's house style (surveyed across 92 drafts, 2026-08-15)
+### Shorts: more clips, not slow motion (the creator, 2026-12-29)
+
+When the voice runs longer than the picture:
+
+1. Add the place's unused vertical clips first (list the media panel against the timeline). Put each one under the words it matches.
+2. Use more of each clip's own footage, or split a long clip into two parts around another shot.
+3. Only then slow, and gently: 0.8x at the lowest, on one or two clips. Never half speed.
+4. Still short? Ask before cropping horizontal clips or cutting a voice line.
+
+Keep the voice, captions and title where they are and swap only the picture. Example: one short went from 12 slowed clips (0.51x) to
+4 (0.82x+) by adding six unused clips. Drop out-of-focus clips when a sharp one of the same dish exists.
+
+**Run both checks on every short before handing it over, and again before export** (no AI, safe while CapCut is open):
+
+- `python3 slow_check.py "<draft>" [--floor 0.8]` lists clips slower than the floor.
+- `python3 blur_check.py "<draft>" [--under 70] [--all]` scores sharpness. A flag means "look at the frame": most are close-ups with a
+  blurred background. A real one is soft all the way through. Check several moments of the clip before cutting it.
+
+To fix either: `python3 swap_clips.py plan.json [--apply]` replaces the clips in a time window and leaves voice, captions and title alone.
+Then rerun both checks, since a swapped-in clip can be soft too.
+
+## The creator's house style (surveyed across 92 drafts, 2026-08-15)
 
 Reference for future automation — verified frequencies, not guesses:
 
@@ -211,7 +247,7 @@ Reference for future automation — verified frequencies, not guesses:
 
 ## Recipe: captions — verified 2026-08-15 on draft `0815`
 
-### Jerry's two saved text presets (the source of truth for styling)
+### The creator's two saved text presets (the source of truth for styling)
 
 `~/Library/Containers/com.lemon.lvoverseas/Data/Movies/CapCut/User Data/Cache/onlineMaterial/*.textpreset`
 — plain JSON, `style` block holds everything. Read them at runtime rather than
@@ -229,7 +265,7 @@ RailroadGCC (`font.ttf`, resource id `7548828893893971201`), `color #ffffff`,
 
 ### Line spacing: UI value ↔ stored value
 
-`stored = 0.02 + UI × 0.05`. Jerry asks for spacing in UI numbers — **"line −3"
+`stored = 0.02 + UI × 0.05`. The creator asks for spacing in UI numbers — **"line −3"
 means `line_spacing: -0.13`** (which is what both presets use). Check: UI −2 →
 −0.08, −4 → −0.18, −5 → −0.23, −6 → −0.28 — all observed in his drafts.
 
@@ -245,15 +281,16 @@ means `line_spacing: -0.13`** (which is what both presets use). Check: UI −2 �
 
 #### Title-stack spacing scales with the title's height — CHECK EVERY TIME (2026-11-03)
 
-Jerry flagged that the title and its above/under lines sat **too close
-together** on 2-line titles built with the 1-line defaults (+0.252/−0.282).
+The creator flagged that the title and its above/under lines sat **too close
+together** on 2-line titles built with the old 1-line defaults (+0.252/−0.282; table updated 2026-12-24 from one-line stacks pulled in by hand).
 His own manual fixes across ~40 drafts show the gap must grow with the number
 of title lines and the title size. Use this table (title y = 0, line spacing
 −0.13), never the 1-line values for a multi-line title:
 
 | title | above y | under y |
 |---|---|---|
-| 1 line, 35 or 45 | +0.252 | −0.282 |
+| 1 line, 35 | +0.209 | −0.218 |
+| 1 line, 45 | +0.226 | −0.235 |
 | 2 lines, 35 | +0.29 | −0.32 |
 | 2 lines, 45 | +0.30 | −0.34 |
 | 3 lines, 35 | +0.37 | −0.37 |
@@ -266,7 +303,7 @@ under line still clears it.
 
 #### Title line-breaking and size go together (learned 2026-08-15 from his edits)
 
-Jerry breaks titles onto **short lines** and then sizes the type to fill the
+The creator breaks titles onto **short lines** and then sizes the type to fill the
 width. ~65% of titles are multi-line (18 two-line, 13 three-plus, 17 one-line).
 The size follows the **longest line**, not the total length:
 
@@ -347,7 +384,7 @@ Scale, always emoji-line then phrase: `🌟\nRecommend` (27 uses) ·
 
 ### Deciding WHICH clips get which label
 
-Jerry supplies the food names; the job is mapping them to clip groups.
+The creator supplies the food names; the job is mapping them to clip groups.
 
 1. **Look at the footage.** `qlmanage -t -s 300 -o <dir> <file.mp4>` writes a
    PNG per clip (no ffmpeg needed, and ffmpeg is not installed). Name them
@@ -417,7 +454,7 @@ new segment table, and hand off to the user to verify in CapCut.
 
 ## Recipe: TikTok-style 2-word subtitles (verified 2026-10-25 on `1001`)
 
-Don't transcribe yourself — have Jerry run CapCut's **auto captions** first.
+Don't transcribe yourself — have the creator run CapCut's **auto captions** first.
 They land as a text track whose materials have `type: "subtitle"` and a
 `words` dict: parallel lists `text`, `start_time`, `end_time` in **ms relative
 to the segment start**, already in timeline time (voiceover speed included);
@@ -437,7 +474,7 @@ space-only entries separate words. Rebuild that track:
 
 ## ALT STYLE — "Voiceover / TikTok subtitles" (defined 2026-10-25 on `1001`)
 
-Use when Jerry asks for subtitles, TikTok captions, or "the alt style". The
+Use when the creator asks for subtitles, TikTok captions, or "the alt style". The
 standard style (above) is unchanged and stays the default. Values below are
 his own tweaks in CapCut, read back from the draft — not my guesses.
 
@@ -461,7 +498,7 @@ apply the 2-word chunking recipe above.
   `"strokes": [{"content":{"solid":{"alpha":1.0,"color":[0,0,0]}},"width":0.08}]`.
 - Size lives in both `font_size` and `styles[].size`; set both.
 - Position units: stored `transform.y` = CapCut UI Y px / 1920 (canvas height),
-  so UI -800 → -0.4167. (Changed from -0.45 on 2026-10-25 by Jerry.)
+  so UI -800 → -0.4167. (Changed from -0.45 on 2026-10-25 by the creator.)
 - Timing: **no subtitle in the first 0.2 s** — the first chunk starts at
   ≥200000 µs (clamp its start, keep its end). The **last** subtitle chunk runs to the end of the last video clip
   (not the voiceover/timeline end, not +0.6 s hold).
@@ -473,7 +510,7 @@ apply the 2-word chunking recipe above.
   Applied 2026-10-25 to `1001 (8)`, `(12)`, `(4)`, `(3)`. Usage:
   `python3 tools/alt_subs.py "<draft>" [--apply]` (run from the drafts dir is not required).
 
-## Offload rule — VOICEOVER FIRST (Jerry, 2026-11-04)
+## Offload rule — VOICEOVER FIRST (the creator, 2026-11-04)
 
 Never move a draft's footage to the SSD until it has a recorded voiceover
 (`record` audio). Edited-but-no-VO drafts (the scripts backlog) keep their clips
@@ -481,7 +518,7 @@ local — Anixi/DAMO/Butterfield were offloaded too early and had to be pulled
 back. `tools/offload.py` refuses such drafts.
 
 Also check the VO was **sped up to 1.2×** before offloading or calling a draft
-done — Jajaja went out at 1.0× and its footage had to come back so Jerry could
+done — Jajaja went out at 1.0× and its footage had to come back so the creator could
 fix it. `tools/vo_check.py "<draft>"` flags any `record` clip still at ~1.0×
 (1.1–1.3 are his deliberate nudges); `offload.py` runs it and refuses. Drafts
 before ~July 2026 predate the 1.2× habit — don't flag those.
@@ -501,7 +538,7 @@ broken" with all clips missing is usually SSD-linked with the SSD unplugged.
 bookmarks). Rewriting a draft's paths to files in a folder CapCut has never
 been granted (e.g. a freshly created ~/Documents/DJI/2026-04 after a pull-back)
 leaves the draft showing "media missing" even though every path exists. JSON
-edits can't grant access: Jerry has to relink once in CapCut (click the
+edits can't grant access: the creator has to relink once in CapCut (click the
 missing clip → Relink → pick the folder). Prefer restoring files into a folder
 CapCut already uses, and warn him about the one-time relink. Also: opening a draft
 while its media is missing makes CapCut zero each video material's

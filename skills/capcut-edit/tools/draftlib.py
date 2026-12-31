@@ -20,11 +20,13 @@ from mp4info import info
 
 # One-off scripts outside this repo do `from draftlib import *` and use these names, modules included.
 __all__ = [
-    "ROOT", "U", "backup", "capcut_running", "dirs_of", "json", "load", "os", "refs_ok", "save", "shutil",
-    "stack_y", "subprocess", "time", "title_size", "u16", "uuid",
+    "BACKUPS", "ROOT", "U", "backup", "capcut_running", "dirs_of", "json", "load", "os", "refs_ok", "save", "shutil",
+    "snapshot", "stack_y", "subprocess", "time", "title_size", "u16", "uuid",
 ]  # fmt: skip
 
 ROOT = os.path.expanduser("~/Movies/CapCut/User Data/Projects/com.lveditor.draft")
+# Never inside ROOT: CapCut lists every folder there, hidden ones too, as a draft (the creator, 2026-12-28).
+BACKUPS = os.path.expanduser("~/Movies/CapCut Backups")
 PLANS = os.path.expanduser("~/.claude/skills/capcut-edit/queue/plans")
 S = 1_000_000  # CapCut stores times in microseconds
 SMALL = 13  # house size for every caption except the title
@@ -173,10 +175,22 @@ def save(name: str, draft: Draft, duration: int | None = None) -> None:
 
 
 def backup(name: str) -> str:
-    """Copy the draft to .<name>.backup-preedit once (keeps the oldest)."""
-    dst = f"{ROOT}/.{name}.backup-preedit"
+    """Copy the draft to ~/Movies/CapCut Backups/<name>.backup-preedit once (keeps the oldest)."""
+    assert name, "empty draft name"
+    dst = f"{BACKUPS}/{name}.backup-preedit"
     if not os.path.exists(dst):
         shutil.copytree(f"{ROOT}/{name}", dst, symlinks=True)
+    return dst
+
+
+def snapshot(name: str) -> str:
+    """Timestamped copy, for drafts the creator has edited by hand."""
+    base = f"{BACKUPS}/{name}.snapshot-{time.strftime('%m%d-%H%M%S')}"
+    dst, copies = base, 1
+    while os.path.exists(dst):  # queued jobs can land in the same second
+        copies += 1
+        dst = f"{base}-{copies}"
+    shutil.copytree(f"{ROOT}/{name}", dst, symlinks=True)
     return dst
 
 
@@ -355,8 +369,8 @@ def u16(text: str) -> int:
 def stack_y(title: str, size: int) -> tuple[float, float]:
     """(above y, under y) for a title. SKILL.md "Title-stack spacing"."""
     lines = title.count("\n") + 1
-    if lines == 1:
-        return 0.252, -0.282
+    if lines == 1:  # measured from one-line stacks moved by hand, 2026-12-24
+        return (0.209, -0.218) if size < 40 else (0.226, -0.235)
     if lines == 2:
         return (0.29, -0.32) if size < 40 else (0.30, -0.34)
     return 0.37, -0.37
