@@ -116,15 +116,15 @@ the wrong origin); build one sheet per time range instead.
    **Filling a music bed** (Vegas, Dec 2026; the creator chose this over YouTube Audio Library): reuse tracks
    from his posted vlogs (Saturday, Lazy Afternoon, Lazy River, Golden Hour, SUNNY DAY, Filtered Sunlight,
    MINI VLOG., Natural Emotions, Mahogany Moon, Horizon Glow, Chill Daily Groove), cloned from the donor
-   segment with its fades, vol 0.316, cut at a stop-title boundary (≥30 s per track, no 20-second tail
+   segment with its fades, vol 0.316 to start (rebalance once voice is in), cut at a stop-title boundary (≥30 s per track, no 20-second tail
    track). **Live audio**: mute by section — keep only sit-down meals at 0.1; mute casinos, shows, shops,
    attractions, bars and loud-music restaurants (Best Friend). Pattern: `queue/plans/vegas_audio.py`.
    **Music tools** (generic, `queue/plans/`, dry-run unless `--apply`):
    - `music_fill.py "<draft>" "<track>" <donor> [--db -10]` fills every music gap over 5 s. Re-run the
      gap check after any swap or trim, because the creator's trims leave holes.
-   - `music_volume.py "<draft>" [--db -10]` puts every music segment at one level. **All music stays at
-     −10 dB (0.316)**: some donor segments come in at −20 (0.1), so check after every clone
-     (the creator: "yea should be consistent").
+   - `music_volume.py "<draft>" [--db -10]` puts every music segment at one level. Use it only to reset levels; the final
+     balance is 15 dB under the voice, song by song: `../capcut-edit/tools/music_level.py "<draft>" --set 15`,
+     because songs differ in loudness. Run [[video-check]] at each stage.
    - Swapping songs between slots: `vegas_music_swap.py` is the pattern (swap materials, keep the slot
      lengths, fill the remainder from the pool). His pick for the intro: Golden Hour.
    - After any music change, re-run `lfv_clicks.py`.
@@ -146,7 +146,7 @@ Vegas `0625` (Dec 2026) was the fastest LFV so far. The order that worked:
    trims: on Vegas, Fremont Street and the airport lounge slid into "meal" ranges and stayed unmuted.
    Also read the text list for spelling (s'mores, za'atar, 85°C) and for capitals in lowercase labels.
    Then re-check everything against the new timeline:
-   - music: no gaps, every segment at 0.316;
+   - music: no gaps, each song 15 dB under the voice (`music_level.py`);
    - clicks: rebuild them with `lfv_clicks.py`;
    - VO: run `vo_check.py`;
    - LUT: grade all footage at 0.5 but **not our rendered maps/cards** (`capcut-edit/tools/grade.py`) (Bennetts800_Daylight, his house grade; he asks

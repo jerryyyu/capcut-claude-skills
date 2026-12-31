@@ -23,7 +23,7 @@ goes through [[capcut-edit]] (`tools/draftlib.py`, `tools/transcribe`, `tools/ca
 | Level | measured gain per line, all lines at the draft's median | same (older recordings: 3.16) |
 | Denoise | on for every line | on |
 | CapCut normalize / Enhance voice | off (normalize drifts on split clips; he dislikes Enhance) | off |
-| Music under voice | -10 dB (0.3162) | - |
+| Music under voice | 15 dB below the voice, per song: `../capcut-edit/tools/music_level.py "<draft>" --set 15` | same if it has music |
 
 Timeline length = source length / speed. Set both `segment.speed` and its `materials.speeds` entry.
 

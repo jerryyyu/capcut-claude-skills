@@ -11,11 +11,13 @@ extend-exclude = [
     "skills/capcut-edit/tools/grade.py",
     "skills/capcut-edit/tools/lfv_script.py",
     "skills/capcut-edit/tools/media_library.py",
+    "skills/capcut-edit/tools/music_level.py",
     "skills/capcut-edit/tools/sfv_add.py",
     "skills/capcut-edit/tools/sfv_refit.py",
     "skills/capcut-edit/tools/slow_check.py",
     "skills/capcut-edit/tools/swap_clips.py",
     "skills/capcut-edit/tools/tidy_backups.py",
+    "skills/video-check/tools/precheck.py",
 ]
 
 [tool.ruff.lint]
@@ -58,10 +60,12 @@ exclude = [
     "skills/capcut-edit/tools/grade.py",
     "skills/capcut-edit/tools/lfv_script.py",
     "skills/capcut-edit/tools/media_library.py",
+    "skills/capcut-edit/tools/music_level.py",
     "skills/capcut-edit/tools/sfv_add.py",
     "skills/capcut-edit/tools/sfv_refit.py",
     "skills/capcut-edit/tools/slow_check.py",
     "skills/capcut-edit/tools/swap_clips.py",
     "skills/capcut-edit/tools/tidy_backups.py",
+    "skills/video-check/tools/precheck.py",
 ]
 extraPaths = ["skills/capcut-edit/tools"]

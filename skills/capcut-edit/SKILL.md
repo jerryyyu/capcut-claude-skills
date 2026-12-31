@@ -27,6 +27,7 @@ All in `~/.claude/skills/capcut-edit/tools/` (set up 2026-11-03):
 | `grab.swift` (`swiftc -O grab.swift -o bin/grab`) | full-resolution (1080×1920) still from a clip — use for reading menus; `qlmanage -s 1920` only gives 540×960 |
 | `slow_check.py`, `blur_check.py` | flag clips slowed under 0.8x / out-of-focus clips; run on every short |
 | `swap_clips.py plan.json [--apply]` | replace the clips in a time window, keep voice/captions/title (plan format in its docstring) |
+| `music_level.py "<draft>" [--set 15 [--apply]]` | how far each song sits under the voiceover; `--set 15` puts every song 15 dB under it |
 | `relink.py "<draft>" --from P --to P [--apply]` | rewrite media path prefixes (local ↔ SSD) in every draft file |
 | `grade.py "<draft>" [--apply]` | house LUT on footage only, skipping rendered maps and cards |
 | `sfv_refit.py spec.json [--apply]`, `sfv_add.py spec.json [--apply]` | fit a short's clips and labels to its recorded voice / add unused clips before the voice is cut |

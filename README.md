@@ -4,11 +4,12 @@
 
 | Skill | What it does |
 |---|---|
-| [`capcut-edit`](skills/capcut-edit/SKILL.md) | The core: draft format notes plus tools to trim, mute, colour-grade, add captions, dish labels and star ratings, make 2-word TikTok-style subtitles from CapCut auto-captions, insert rendered clips, and render animated HTML to MP4. Also finds slowed or out-of-focus clips, swaps clips under a finished voiceover, grades footage but not rendered graphics, and refits a short to its recorded voice |
+| [`capcut-edit`](skills/capcut-edit/SKILL.md) | The core: draft format notes plus tools to trim, mute, colour-grade, add captions, dish labels and star ratings, make 2-word TikTok-style subtitles from CapCut auto-captions, insert rendered clips, and render animated HTML to MP4. Also finds slowed or out-of-focus clips, swaps clips under a finished voiceover, grades footage but not rendered graphics, refits a short to its recorded voice, and sets each song a fixed level under the voice |
 | [`raw-to-lfv`](skills/raw-to-lfv/SKILL.md) | Raw horizontal footage → a long-form vlog: assemble in capture order, read signs for names, add day cards, stop titles and dish labels, write the voiceover script, then the post-recording passes |
 | [`lfv-to-sfv`](skills/lfv-to-sfv/SKILL.md) | Turn one stop from a recorded vlog into a vertical short that reuses the vlog's voiceover |
 | [`audio-edit`](skills/audio-edit/SKILL.md) | Voiceover editing: cut raw recordings to the best takes, set speed, match levels line by line, space sentences and scene changes, and check the result |
 | [`jolt-check`](skills/jolt-check/SKILL.md) | Finds camera jolts at the start and end of every clip in a draft and draws frame strips so you can confirm them. Read-only |
+| [`video-check`](skills/video-check/SKILL.md) | A checklist for every video, from clips to export, with a read-only script that tests the measurable parts: missing footage, black gaps, jolts, blur, slow clips, voice speed and level, pauses, and music balance |
 
 ## Install
 
