@@ -1,6 +1,6 @@
 """add_label.py "<draft>" <clip index> "<text>"  — split a food label (y -0.697) at a clip.
 The food label covering that clip's start is cut to end there; a clone with the new text runs
-from the clip start to where the old label ended. Use for a dish Jerry adds after the pass."""
+from the clip start to where the old label ended. Use for a dish the creator adds after the pass."""
 import sys, json, copy, uuid
 from draftlib import *
 N, IDX, TEXT = sys.argv[1], int(sys.argv[2]), sys.argv[3]

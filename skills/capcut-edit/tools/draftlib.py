@@ -41,10 +41,25 @@ def save(name, D, duration=None):
     M['tm_draft_modified'] = int(time.time() * 1e6)
     open(mp, 'w').write(json.dumps(M, ensure_ascii=False, separators=(',', ':')))
 
+# Never inside ROOT: CapCut lists every folder there, hidden ones too, as a draft (the creator, 2026-12-28).
+BACKUPS = os.path.expanduser('~/Movies/CapCut Backups')
+
+def snapshot(name):
+    """Timestamped copy, for drafts the creator has edited by hand."""
+    import time
+    dst = f"{BACKUPS}/{name}.snapshot-{time.strftime('%m%d-%H%M%S')}"
+    os.makedirs(BACKUPS, exist_ok=True)
+    base, k = dst, 1
+    while os.path.exists(dst): k += 1; dst = f'{base}-{k}'   # queued jobs can land in the same second
+    shutil.copytree(f'{ROOT}/{name}', dst, symlinks=True)
+    return dst
+
 def backup(name):
-    """Copy the draft to .<name>.backup-preedit once (keeps the oldest)."""
-    dst = f'{ROOT}/.{name}.backup-preedit'
+    assert name, 'empty draft name'
+    """Copy the draft to ~/Movies/CapCut Backups/<name>.backup-preedit once (keeps the oldest)."""
+    dst = f'{BACKUPS}/{name}.backup-preedit'
     if not os.path.exists(dst):
+        os.makedirs(BACKUPS, exist_ok=True)
         shutil.copytree(f'{ROOT}/{name}', dst, symlinks=True)
     return dst
 
@@ -54,7 +69,7 @@ u16 = lambda s: len(s.encode('utf-16-le')) // 2
 # Title-stack spacing (SKILL.md "Title-stack spacing"): lines/size -> (above y, under y)
 def stack_y(title, size):
     n = title.count('\n') + 1
-    if n == 1: return 0.252, -0.282
+    if n == 1: return (0.209, -0.218) if size < 40 else (0.226, -0.235)   # measured from one-line stacks moved by hand, 2026-12-24
     if n == 2: return (0.29, -0.32) if size < 40 else (0.30, -0.34)
     return 0.37, -0.37
 

@@ -10,6 +10,7 @@
 #   "clips": ["DJI_20261003112936_0087_D.MP4", …],   vertical clips in the order they should play
 #   "folder": "~/Documents/DJI/2026-10", optional; default from the first clip's date
 #   "durs": [2.0, …],                    seconds per clip; should sum to the VO length (script warns if not)
+#   "starts": [0.4, …],                  optional in-point per clip (default 0)
 #   "title": "Ugly\nBakery", "above": "Cream Bread", "under": "Mangwon Seoul",
 #   "labels": [[6, "peach cream bread"]], "stars": null }
 import sys, os, json, copy, subprocess
@@ -72,7 +73,7 @@ tot = sum(J['durs'])
 print(f'{DST}: {len(segs)} clips, VO {T0 / S:.1f}s, durs sum {tot:.1f}s' + ('' if abs(tot - T0 / S) < 0.4 else '  ← adjust durs to match the VO'))
 if APPLY:
     save(DST, X, t); print('built')
-    job = {k: J[k] for k in ('title', 'under', 'labels', 'stars', 'durs') if k in J}; job['draft'] = DST
+    job = {k: J[k] for k in ('title', 'under', 'labels', 'stars', 'durs', 'starts') if k in J}; job['draft'] = DST
     if J.get('above'): job['above'] = J['above']
     jf = f'{HERE}/../queue/plans/jobs_{DST.replace(" ", "_")}.json'; json.dump([job], open(jf, 'w'), ensure_ascii=False)
     subprocess.run([sys.executable, f'{HERE}/sfv_pass.py', jf, '--apply'], check=True)

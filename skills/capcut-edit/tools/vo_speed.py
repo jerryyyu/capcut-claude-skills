@@ -1,8 +1,8 @@
 # vo_speed.py "<draft>" [--to 1.1] [--outro-song "<donor draft>" "<song name>"] [--apply]
-# Jerry 2026-12-21: 1.2x VO is too fast for LFVs -> 1.1x. Slows every recorded VO line and stretches the timeline under
+# The creator 2026-12-21: 1.2x VO is too fast for LFVs -> 1.1x. Slows every recorded VO line and stretches the timeline under
 # each line by the same ratio (nothing is stretched between lines), so words stay on the same picture, pauses keep their
 # length and lines can't overlap. Lines already at or below the target speed are left alone.
-# Picture (Jerry 2026-12-22: "extend clips rather than just spamming 0.9 and slow down"): each clip keeps its own speed and
+# Picture (the creator 2026-12-22: "extend clips rather than just spamming 0.9 and slow down"): each clip keeps its own speed and
 # gets longer from spare footage (tail, then head). A clip with none left borrows from its neighbours: cuts may drift up to
 # DRIFT frames from the ideal spot (labels on that cut move along). Slowing is the last resort. Chosen by a small DP.
 # Text, photos, adjust layers and songs follow the same time map; clicks keep their lead on the song change.
@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from draftlib import *
 ap = argparse.ArgumentParser(); ap.add_argument('draft'); ap.add_argument('--to', type=float, default=1.1)
 ap.add_argument('--outro-song', nargs=2); ap.add_argument('--drift', type=int, default=18); ap.add_argument('--from-snapshot', help='rebuild the draft from this untouched snapshot folder')
-ap.add_argument('--expect', help='with --from-snapshot: JSON the live draft must still match, else stop (Jerry edited it)')
+ap.add_argument('--expect', help='with --from-snapshot: JSON the live draft must still match, else stop (the creator edited it)')
 ap.add_argument('--refit', help='draft already at target speed but fitted by the old slow-first version: give that run\'s queue/done JSON; only re-fits the picture (keeps hand edits)')
 ap.add_argument('--was', type=float, default=1.2); ap.add_argument('--apply', action='store_true'); O = ap.parse_args()
 N = O.draft; S = 1_000_000
@@ -180,5 +180,5 @@ print(f"pause change max {max(abs(x-y) for x, y in zip(oldgaps, ng))/S:.3f}s, sm
 print('tight songs:', [(mat(s)['name'], round((mat(s)['duration'] - s['source_timerange']['start'] - s['source_timerange']['duration'])/S, 1)) for s in music])
 assert not bad and not vg and refs_ok(X)
 if O.apply:
-    shutil.copytree(f'{ROOT}/{N}', f"{ROOT}/.{N}.snapshot-{time.strftime('%m%d-%H%M%S')}", symlinks=True, ignore=shutil.ignore_patterns('assets'))
+    shutil.copytree(f'{ROOT}/{N}', f"{BACKUPS}/{N}.snapshot-{time.strftime('%m%d-%H%M%S')}", symlinks=True, ignore=shutil.ignore_patterns('assets'))
     save(N, X, X['duration']); print('saved')

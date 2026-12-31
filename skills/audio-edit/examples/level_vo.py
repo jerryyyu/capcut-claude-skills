@@ -1,4 +1,4 @@
-# la_vo_level.py [--apply] — LA 1215 voiceover consistency (Jerry 2026-12-18, "each one still has different volume
+# la_vo_level.py [--apply] — LA 1215 voiceover consistency (the creator 2026-12-18, "each one still has different volume
 # after normalizing"). CapCut's normalize measures a whole recording once, so trimmed/split pieces drift, and 8 clips had
 # no normalize and/or no denoise. This pass:
 #   1. measures speech loudness of the part of each VO clip actually used (50 ms frames within 25 dB of the loudest),

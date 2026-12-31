@@ -6,6 +6,7 @@ jobs.json = [{"draft": "1102 (5)", "title": "Huong\\nXuan", "above": "Vietnamese
               "under": "Jackson Heights NYC", "labels": [[4, "iced coffee"], [8, "spring rolls"]],
               "stars": 2}]          # labels = [clip index, text]; stars null/0 = no rating
 Optional per job: "tsize" (override 35/45), "clip": seconds (default 1.5), "durs": per-clip seconds (overrides clip),
+"starts": per-clip in-points in seconds (default 0),
 "keep": true = leave clip cuts exactly as they are (only mute, grade and add text).
 Labels start at the dish's FIRST appearance and run until the next label (or the rating)."""
 import sys, os, json, copy
@@ -37,7 +38,9 @@ def run(J, apply):
     for i, s in enumerate(vt['segments']):
         d = min(int(J['durs'][i] * 1e6) if 'durs' in J else CLIP, vm[s['material_id']].get('duration') or CLIP)
         if J.get('keep'): s['volume'] = 0.0; t = s['target_timerange']['start'] + s['target_timerange']['duration']; continue
-        s['source_timerange'] = {'start': 0, 'duration': d}
+        a = int((J['starts'][i] if 'starts' in J else 0) * 1e6)     # optional in-point per clip (seconds)
+        d = min(d, (vm[s['material_id']].get('duration') or d) - a)
+        s['source_timerange'] = {'start': a, 'duration': d}
         s['target_timerange'] = {'start': t, 'duration': d}; s['volume'] = 0.0; t += d
     TOTAL = t; D['duration'] = t; starts = [s['target_timerange']['start'] for s in vt['segments']]
     adj = copy.deepcopy([x for x in G['tracks'] if x['type'] == 'adjust'][0]); sg = adj['segments'][0]

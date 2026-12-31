@@ -34,8 +34,10 @@ def motion(p, a, b):
 def check(s):
     p = V[s['material_id']]['path']; r = s['source_timerange']; a = r['start'] / 1e6; b = a + r['duration'] / 1e6
     if p.startswith('##_draftpath_placeholder_'): p = f'{ROOT}/{O.draft}' + p.split('##', 2)[2]
-    if V[s['material_id']].get('type') != 'video' or f'/{O.draft}/assets/' in p or b - a < .8: return   # photos, rendered cards, very short clips
+    if V[s['material_id']].get('type') != 'video' or f'/{O.draft}/assets/' in p or b - a < .2: return   # photos, rendered cards
     R = dict(at=s['target_timerange']['start'] / 1e6, dur=s['target_timerange']['duration'] / 1e6, id=s['id'], path=p, src=[a, b], speed=s.get('speed') or 1)
+    if b - a < .8:   # sizzle cuts: too short for a steady middle, so judge the whole clip
+        w = motion(p, a, b); return dict(R, head=max(w), mid=0, tail=0) if w else dict(R, bad=1)
     mid = (a + b) / 2; e = min(EDGE, (b - a) / 3)
     h, m, t = motion(p, a, a + e), motion(p, mid - .3, mid + .3), motion(p, b - e, b)
     if not (h and m and t): return dict(R, bad=1)

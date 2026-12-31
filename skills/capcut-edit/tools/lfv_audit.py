@@ -2,7 +2,7 @@
 Video gaps / offline media / clip speeds, live audio, VO rule, music coverage + volume + banned track,
 clicks vs song changes, LUT span, text list (for typos) + overlaps, things running past the end."""
 import sys, os, json
-sys.path.insert(0, os.path.dirname(__file__)); from draftlib import load
+sys.path.insert(0, os.path.dirname(__file__)); from draftlib import load, ROOT
 N = sys.argv[1]; X, _ = load(N); S = 1e6; END = X['duration']
 M = {m['id']: m for c, L in X['materials'].items() if isinstance(L, list) for m in L if isinstance(m, dict) and 'id' in m}
 A = {m['id']: m for m in X['materials'].get('audios', [])}
@@ -25,6 +25,7 @@ for i, t in enumerate(main):
     for s in segs:
         m = M.get(s['material_id'], {})
         p = m.get('path', '')
+        if p.startswith('##_draftpath') : p = os.path.join(ROOT, N, p.split('##/', 1)[-1])
         if p and not os.path.exists(p): bad(f'offline media {os.path.basename(p)} at {f(s["target_timerange"]["start"])}')
         if abs(s.get('speed', 1) - 1) > 0.01: print(f'  note: clip at {f(s["target_timerange"]["start"])} speed {s["speed"]:.2f}')
     live = [s for s in segs if s.get('volume', 0) > 0]

@@ -1,7 +1,7 @@
-# cdmx_intro_spacing.py [--apply] - Jerry 2026-12-23: intro lines in 1214 (2) are too tight between sentences; slow clips
+# cdmx_intro_spacing.py [--apply] - the creator 2026-12-23: intro lines in 1214 (2) are too tight between sentences; slow clips
 # if needed, shorten clips where the break is long (before Yamco, at Yamco).
 # Re-times only the clips and VO between the sizzle and Jenni's. The new layout is exactly as long as the old one, so
-# nothing from Jenni's on moves (music, clicks, titles included). Stops if Jerry changed this stretch. Snapshot first.
+# nothing from Jenni's on moves (music, clicks, titles included). Stops if the creator changed this stretch. Snapshot first.
 import sys, os, json, copy, shutil, time
 sys.path.insert(0, os.path.expanduser('~/.claude/skills/capcut-edit/tools'))
 from draftlib import *
@@ -31,7 +31,7 @@ def setspeed(s, v):
 vt = next(t for t in X['tracks'] if t['type'] == 'video')
 i0 = next(i for i, s in enumerate(vt['segments']) if T(s)['start'] >= 14.9 * S and '0806_D' in fn(s))
 run = vt['segments'][i0:i0 + len(CLIPS)]; nxt = vt['segments'][i0 + len(CLIPS)]
-if not all(k in fn(s) for (k, _), s in zip(CLIPS, run)): sys.exit('clips in the intro changed order - Jerry edited it, stop')
+if not all(k in fn(s) for (k, _), s in zip(CLIPS, run)): sys.exit('clips in the intro changed order - the creator edited it, stop')
 if '0861_D' not in fn(nxt): sys.exit("clip after the intro isn't Jenni's opener, stop")
 old = {id(s): dict(T(s)) for s in run}; A0, B0 = T(run[0])['start'], T(nxt)['start']
 texts = [s for t in X['tracks'] if t['type'] == 'text' for s in t['segments'] if A0 <= T(s)['start'] < B0]
@@ -77,5 +77,5 @@ for p, n in zip(sg, sg[1:]):
 assert refs_ok(X); print('length', X['duration'] / S)
 if APPLY:
     if capcut_running(): sys.exit('CapCut running')
-    shutil.copytree(f'{ROOT}/{N}', f"{ROOT}/.{N}.snapshot-{time.strftime('%m%d-%H%M%S')}", symlinks=True, ignore=shutil.ignore_patterns('assets'))
+    shutil.copytree(f'{ROOT}/{N}', f"{BACKUPS}/{N}.snapshot-{time.strftime('%m%d-%H%M%S')}", symlinks=True, ignore=shutil.ignore_patterns('assets'))
     save(N, X, X['duration']); print('saved')

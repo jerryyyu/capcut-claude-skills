@@ -5,7 +5,7 @@
   capcut_queue.py run             # apply now if CapCut is closed (exit 2 if open)
   capcut_queue.py watch [--hours 8]  # wait for CapCut to quit, then run; exits when done
 
-Each job: backs up its drafts once (.<name>.backup-preedit), re-checks CapCut right
+Each job: backs up its drafts once (~/Movies/CapCut Backups), re-checks CapCut right
 before running, runs its command from this tools dir, and lands in queue/done/ with
 its output. If CapCut reopens mid-batch, the remaining jobs stay pending.
 Run `watch` with run_in_background so Claude is notified when the batch finishes."""
@@ -29,8 +29,8 @@ def run():
     for f in jobs:
         if capcut_running(): print('CapCut reopened — stopping; rest stays queued'); return 2
         J = json.load(open(f))
-        for d in J['drafts']: backup(d)
-        r = subprocess.run(J['cmd'], cwd=T, capture_output=True, text=True)
+        for d in filter(None, J['drafts']): backup(d)
+        r = subprocess.run(J['cmd'], cwd=T, capture_output=True, text=True, env={**os.environ, 'PYTHONPATH': T})
         J.update(rc=r.returncode, out=(r.stdout + r.stderr)[-4000:], ran=time.ctime())
         json.dump(J, open(f'{DN}/{os.path.basename(f)}', 'w'), ensure_ascii=False, indent=1); os.remove(f)
         print(('OK  ' if r.returncode == 0 else 'FAIL') + f" {J['desc']} [{', '.join(J['drafts'])}]")

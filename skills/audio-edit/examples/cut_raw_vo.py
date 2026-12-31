@@ -1,4 +1,4 @@
-# cdmx_intro_vo.py [--apply] [--mix out.wav] — Jerry 2026-12-23: five raw recordings dumped before Jenni's in 1214 (2):
+# cdmx_intro_vo.py [--apply] [--mix out.wav] — the creator 2026-12-23: five raw recordings dumped before Jenni's in 1214 (2):
 # "edit it like what i normally do, trim etc., try to make it all in one track".
 # Cuts dead air and earlier takes, 1.1x, denoise + level matched to his other lines, all on the existing VO track.
 # Placed relative to clips found by file name, so timeline edits are respected. Snapshot first.
@@ -41,8 +41,8 @@ def anchor(k):
 rec = [(t, s) for t in X['tracks'] if t['type'] == 'audio' for s in t['segments'] if mat(s).get('type') == 'record']
 RAW = {V1, V2, V4, V7, V8}
 raw = [(t, s) for t, s in rec if fn(s) in RAW]; rest = [(t, s) for t, s in rec if fn(s) not in RAW]
-if {fn(s) for _, s in raw} != RAW: sys.exit('a raw intro recording is gone from the timeline - Jerry changed it, stop')
-if len(raw) != 5 or any(abs((s.get('speed') or 1) - 1) > .001 for _, s in raw): sys.exit('raw clips already edited by Jerry, stop')
+if {fn(s) for _, s in raw} != RAW: sys.exit('a raw intro recording is gone from the timeline - the creator changed it, stop')
+if len(raw) != 5 or any(abs((s.get('speed') or 1) - 1) > .001 for _, s in raw): sys.exit('raw clips already edited by the creator, stop')
 end = max(s['target_timerange']['start'] + s['target_timerange']['duration'] for _, s in raw)
 first = min(s['target_timerange']['start'] for _, s in rest)
 main = max((t for t, _ in rest), key=lambda t: len(t['segments']))
@@ -102,5 +102,5 @@ if '--mix' in sys.argv:
     with wave.open(sys.argv[sys.argv.index('--mix') + 1], 'wb') as h: h.setnchannels(1); h.setsampwidth(2); h.setframerate(SR); h.writeframes(out.tobytes())
 if APPLY:
     if capcut_running(): sys.exit('CapCut running')
-    shutil.copytree(R, f"{ROOT}/.{N}.snapshot-{time.strftime('%m%d-%H%M%S')}", symlinks=True, ignore=shutil.ignore_patterns('assets'))
+    shutil.copytree(R, f"{BACKUPS}/{N}.snapshot-{time.strftime('%m%d-%H%M%S')}", symlinks=True, ignore=shutil.ignore_patterns('assets'))
     save(N, X, X['duration']); print('saved')

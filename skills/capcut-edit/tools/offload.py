@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.dirname(__file__)); from draftlib import ROOT, capcut
 plan = json.load(open(sys.argv[1]))['drafts']
 if capcut_running(): sys.exit('CapCut running')
 for n, pairs in plan.items():
-    # Jerry 2026-11-04: never offload a draft that has no recorded voiceover yet
+    # The creator 2026-11-04: never offload a draft that has no recorded voiceover yet
     _D = json.load(open(f'{dirs_of(n)[-1]}/draft_info.json'))
     if not any(a.get('type') == 'record' for a in _D['materials'].get('audios', [])):
         sys.exit(f'{n}: no voiceover recorded yet - footage stays local')

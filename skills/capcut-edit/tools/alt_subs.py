@@ -10,7 +10,7 @@ tm={m['id']:m for m in T['materials']['texts']}
 tseg=[s for s in T['tracks'][5]['segments']][0]; tmat=tm[tseg['material_id']]
 tanim=[a for a in T['materials']['material_animations'] if a['id']==tseg['extra_material_refs'][0]][0]
 # token-sequence fixes (lowercase tuple -> replacement)
-LEAD_IN=200000  # no subtitle in the first 0.2 s (Jerry's preference)
+LEAD_IN=200000  # no subtitle in the first 0.2 s (the creator's preference)
 SUB_Y=-800/1920  # CapCut UI Y -800 (stored = UI px / canvas height 1920)
 FIX={
  '1218':{('huachinango','tigre'):'leche de tigre',('queen',):'clean',('comfy',):'confit',('baked',):'big',('roe',):'roe',('berry',):'berry',('dulce',):'dulce'},
